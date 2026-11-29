@@ -29,7 +29,8 @@ async function main() {
   const server = spawn(npmBin, ['run', 'start', '--', '-p', String(PORT)], {
     cwd: process.cwd(),
     shell: process.platform === 'win32',
-    stdio: 'pipe',
+    detached: process.platform !== 'win32',
+    stdio: 'ignore',
   });
 
   try {
@@ -283,12 +284,17 @@ async function main() {
     try {
       if (process.platform === 'win32' && server.pid) {
         execSync(`taskkill /PID ${server.pid} /T /F`, { stdio: 'ignore' });
-      } else {
-        server.kill();
+      } else if (server.pid) {
+        try {
+          process.kill(-server.pid, 'SIGKILL');
+        } catch {
+          server.kill('SIGKILL');
+        }
       }
     } catch {}
     fs.writeFileSync(DB_PATH, originalDb, 'utf-8');
   }
+  process.exit(0);
 }
 
 main().catch((err) => {
