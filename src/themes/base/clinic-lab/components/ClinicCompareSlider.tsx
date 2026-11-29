@@ -81,17 +81,18 @@ export function ClinicCompareSlider({ guideData }: ClinicCompareSliderProps) {
         </p>
       </div>
 
-      {/* Visual Comparison Splitter */}
+      {/* Visual Comparison Splitter (physical LTR coordinates with RTL badges) */}
       <div
         ref={containerRef}
+        dir="ltr"
         onMouseDown={() => (isDragging.current = true)}
         onMouseUp={() => (isDragging.current = false)}
         onMouseLeave={() => (isDragging.current = false)}
         onMouseMove={handleMouseMove}
         onTouchMove={handleTouchMove}
-        className="relative w-full h-64 sm:h-80 md:h-96 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#D4E5E0] bg-white shadow-xs"
+        className="relative w-full h-64 sm:h-80 md:h-96 rounded-xl overflow-hidden select-none cursor-ew-resize border border-[#D4E5E0] bg-white shadow-sm"
       >
-        {/* Left Layer: Fake / Coral Alert */}
+        {/* Right Layer: Fake / Coral Alert */}
         <div className="absolute inset-0 w-full h-full">
           <SmartImage
             src={fakeImage}
@@ -101,13 +102,16 @@ export function ClinicCompareSlider({ guideData }: ClinicCompareSliderProps) {
             sizes="(max-width: 768px) 100vw, 800px"
             className="object-cover object-center filter grayscale contrast-125"
           />
-          <div className="absolute top-3 end-3 px-3 py-1 rounded-lg bg-[#D9534F] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+          <div
+            dir="rtl"
+            className="absolute top-3 right-3 px-3 py-1 rounded-lg bg-[#D9534F] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+          >
             <ShieldAlertIcon size={16} />
             <span>مقلد مغشوش</span>
           </div>
         </div>
 
-        {/* Right Layer (Clipped): Original / Teal */}
+        {/* Left Layer (Clipped): Original / Teal */}
         <div
           className="absolute inset-0 w-full h-full overflow-hidden"
           style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
@@ -120,7 +124,10 @@ export function ClinicCompareSlider({ guideData }: ClinicCompareSliderProps) {
             sizes="(max-width: 768px) 100vw, 800px"
             className="object-cover object-center"
           />
-          <div className="absolute top-3 start-3 px-3 py-1 rounded-lg bg-[#0F4C4A] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+          <div
+            dir="rtl"
+            className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-[#0F4C4A] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+          >
             <ShieldCheckIcon size={16} />
             <span>أصلي معتمد 100%</span>
           </div>

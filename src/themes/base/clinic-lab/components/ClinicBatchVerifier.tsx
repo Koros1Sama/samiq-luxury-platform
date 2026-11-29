@@ -28,7 +28,7 @@ export function ClinicBatchVerifier() {
   };
 
   return (
-    <div className="w-full bg-white rounded-2xl border border-[#D4E5E0] shadow-xs p-4 sm:p-6 lg:p-8">
+    <div className="w-full bg-white rounded-2xl border border-[#D4E5E0] shadow-sm p-4 sm:p-6 lg:p-8">
       {/* Panel Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#E2ECE9]">
         <div className="flex items-center gap-3">
@@ -58,7 +58,7 @@ export function ClinicBatchVerifier() {
             value={batchCode}
             onChange={(e) => setBatchCode(e.target.value)}
             placeholder="مثال: سيروم فيتامين سي، الغسول المرطب، نياسيناميد..."
-            className="w-full min-h-[44px] ps-10 pe-4 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-sm font-semibold text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:border-[#0F4C4A] focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A]"
+            className="w-full min-h-[44px] ps-10 pe-4 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-sm font-semibold text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:border-[#0F4C4A] focus:outline-none focus:ring-1 focus:ring-[#0F4C4A]"
             aria-label="اسم المستحضر للتحقق"
           />
         </div>
@@ -66,7 +66,7 @@ export function ClinicBatchVerifier() {
         <button
           type="submit"
           disabled={isVerifying || !batchCode.trim()}
-          className="min-h-[44px] min-w-[120px] px-5 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] shrink-0"
+          className="min-h-[44px] min-w-[120px] px-5 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] disabled:opacity-50 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] shrink-0"
         >
           {isVerifying ? (
             <span>جارٍ الفحص المخبري...</span>

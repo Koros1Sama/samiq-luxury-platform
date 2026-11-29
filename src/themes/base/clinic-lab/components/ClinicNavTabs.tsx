@@ -42,7 +42,7 @@ export function ClinicNavTabs() {
             key={tab.id}
             href={tab.href}
             onClick={(e) => handleClick(e, tab.href)}
-            className="min-h-[40px] px-3.5 rounded-lg inline-flex items-center justify-center text-xs sm:text-sm font-semibold text-[#0F4C4A] hover:bg-[#CFE8E1]/60 focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] transition-colors whitespace-nowrap"
+            className="min-h-[40px] px-3.5 rounded-lg inline-flex items-center justify-center text-xs sm:text-sm font-semibold text-[#0F4C4A] hover:bg-[#CFE8E1]/60 focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] transition-colors whitespace-nowrap"
           >
             {isEn ? tab.labelEn : tab.labelAr}
           </a>

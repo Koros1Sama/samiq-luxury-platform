@@ -15,6 +15,7 @@ import {
 import { ThemeCurrencyCode } from '../../../contract';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
 import { resolveThemePalette } from '@/core/storefront/themePalette';
+import { formatWhatsAppDigits, formatWhatsAppDisplay } from '@/core/storefront/contactLinks';
 
 interface LuxuryMoreDrawerProps {
   isOpen: boolean;
@@ -148,7 +149,7 @@ export function LuxuryMoreDrawer({
             )}
             {contact.whatsapp && (
               <a
-                href={`https://wa.me/${contact.whatsapp.startsWith('967') ? contact.whatsapp : `967${contact.whatsapp}`}`}
+                href={`https://wa.me/${formatWhatsAppDigits(contact.whatsapp)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[44px] rounded-xl border flex items-center justify-center transition"
@@ -253,7 +254,7 @@ export function LuxuryMoreDrawer({
         {/* 6. Quick Direct Call Button */}
         <div className="pt-1">
           <a
-            href={`tel:${contact.phone}`}
+            href={`tel:+${formatWhatsAppDigits(contact.phone)}`}
             className="w-full min-h-[44px] py-3 rounded-2xl border font-sans font-bold text-xs flex items-center justify-center gap-2 transition hover:brightness-105"
             style={{
               backgroundColor: isLight ? (activeTheme === 'clinic-lab' ? '#F4F8F7' : '#F5EFE6') : 'rgba(255, 255, 255, 0.05)',
@@ -262,7 +263,7 @@ export function LuxuryMoreDrawer({
             }}
           >
             <PhoneCallIcon size={16} color={palette.accent} />
-            <span>اتصال مباشر: +967 {contact.phone}</span>
+            <span>اتصال مباشر: <span dir="ltr">{formatWhatsAppDisplay(contact.phone)}</span></span>
           </a>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { CartItem, ThemeCurrencyCode } from '../../../contract';
 import { formatCurrency } from '@/core/currency/formatter';
 import { BagCartIcon, TrashIcon, WhatsAppIcon, VerifiedCheckIcon, CloseIcon } from './LuxuryIcons';
@@ -74,10 +74,16 @@ export function WhatsAppCartDrawer(props: WhatsAppCartDrawerProps) {
     },
   });
 
+  const [checkoutError, setCheckoutError] = useState('');
+
   if (!isOpen) return null;
 
   const handleCheckout = async () => {
-    await submitOrder();
+    setCheckoutError('');
+    const result = await submitOrder();
+    if (!result.success && result.error) {
+      setCheckoutError(result.error);
+    }
   };
 
   return (
@@ -436,6 +442,15 @@ export function WhatsAppCartDrawer(props: WhatsAppCartDrawerProps) {
                 </span>
               </div>
             </div>
+
+            {checkoutError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-rose-200 text-xs font-sans font-medium"
+              >
+                {checkoutError}
+              </div>
+            )}
 
             <button
               type="button"

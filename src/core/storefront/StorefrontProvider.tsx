@@ -403,6 +403,44 @@ export function StorefrontProvider({
     }
   }, [initialThemeId]);
 
+  // Reconcile persisted cart items whenever live catalog products arrive/update (including async subpage fetches)
+  useEffect(() => {
+    if (!products || products.length === 0) return;
+    setCartItems((prev) => {
+      if (prev.length === 0) return prev;
+      let changed = false;
+      const next = prev.map((item) => {
+        const liveProduct = products.find((p) => p.id === item.productId);
+        if (!liveProduct) return item;
+        const priceChanged =
+          liveProduct.prices.YER !== item.unitPrice?.YER ||
+          liveProduct.prices.SAR !== item.unitPrice?.SAR ||
+          liveProduct.prices.USD !== item.unitPrice?.USD;
+        if (
+          liveProduct.title !== item.title ||
+          liveProduct.image !== item.image ||
+          priceChanged
+        ) {
+          changed = true;
+          return {
+            ...item,
+            title: liveProduct.title,
+            image: liveProduct.image,
+            unitPrice: liveProduct.prices,
+          };
+        }
+        return item;
+      });
+      if (changed) {
+        try {
+          localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(next));
+        } catch {}
+        return next;
+      }
+      return prev;
+    });
+  }, [products]);
+
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.dir = locale === 'en' ? 'ltr' : 'rtl';

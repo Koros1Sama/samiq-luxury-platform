@@ -52,11 +52,12 @@ export function ClinicProductList({ products }: ClinicProductListProps) {
           <article
             key={product.id}
             data-testid={`product-card-${product.id}`}
-            className="group bg-white rounded-xl sm:rounded-2xl border border-[#DCEAE6] hover:border-[#0F4C4A]/60 overflow-hidden transition-colors flex flex-col justify-between shadow-xs"
+            className="group bg-white rounded-xl sm:rounded-2xl border border-[#DCEAE6] hover:border-[#0F4C4A]/60 overflow-hidden transition-colors flex flex-col justify-between shadow-sm"
           >
             {/* Specimen Photography Frame */}
             <Link
               href={`/product/${product.id}`}
+              prefetch={false}
               className="block p-2 sm:p-3 pb-0"
               aria-label={product.title}
             >
@@ -92,7 +93,7 @@ export function ClinicProductList({ products }: ClinicProductListProps) {
                 </div>
 
                 {/* BiDi Split Title */}
-                <Link href={`/product/${product.id}`} className="min-h-[40px] flex flex-col justify-center space-y-0.5">
+                <Link href={`/product/${product.id}`} prefetch={false} className="min-h-[40px] flex flex-col justify-center space-y-0.5">
                   <h3 className="text-xs sm:text-lg font-bold text-[#0F4C4A] leading-[1.45] line-clamp-2 group-hover:underline">
                     {arTitle}
                   </h3>
@@ -140,6 +141,7 @@ export function ClinicProductList({ products }: ClinicProductListProps) {
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   <Link
                     href={`/product/${product.id}`}
+                    prefetch={false}
                     className="hidden sm:inline-flex min-h-[44px] px-3 rounded-xl border border-[#D4E5E0] bg-[#F6FAF9] hover:bg-[#E7F2EF] text-xs font-bold text-[#0F4C4A] items-center justify-center transition-colors"
                   >
                     {isEn ? 'Specs' : 'المواصفات'}
@@ -147,7 +149,7 @@ export function ClinicProductList({ products }: ClinicProductListProps) {
                   <button
                     type="button"
                     onClick={() => cart.add(product)}
-                    className="w-full sm:w-auto min-h-[44px] px-3 sm:px-4 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                    className="w-full sm:w-auto min-h-[44px] px-3 sm:px-4 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shadow-sm"
                     aria-label={isEn ? `Add ${product.title}` : `إضافة ${product.title}`}
                   >
                     <BagIcon size={15} />

@@ -6,6 +6,7 @@ import { SmartImage } from '@/core/ui/SmartImage';
 import { AuthenticityComparisonData } from '@/modules/blocks/types';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
 import { useBatchVerifier } from '@/core/storefront/useBatchVerifier';
+import { formatWhatsAppDigits, resolveSocialChannel } from '@/core/storefront/contactLinks';
 import {
   ShieldCheckIcon,
   VerifiedCheckIcon,
@@ -243,7 +244,7 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
                     {result.verification?.statusNotes || result.message || 'المستحضر المدخل غير مسجل في السجلات المعتمدة. نوصي بتجنب استخدامه والتواصل مع خبيراتنا في فرع حدة أو عبر واتساب.'}
                   </p>
                   <a
-                    href="https://wa.me/967775234989"
+                    href={`https://wa.me/${formatWhatsAppDigits(sf.tenant.contact?.whatsapp || sf.tenant.whatsapp)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="min-h-[44px] px-4 py-2 rounded-xl bg-[#25D366]/20 border border-[#25D366]/40 text-[#25D366] font-sans font-bold text-xs inline-flex items-center gap-2"
@@ -296,9 +297,10 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
                 </div>
               </div>
 
-              {/* Interactive Image Split View Container */}
+              {/* Interactive Image Split View Container (physical LTR geometry with RTL badge text) */}
               <div
                 ref={containerRef}
+                dir="ltr"
                 onMouseMove={handleMouseMove}
                 onMouseDown={handleMouseDown}
                 onMouseUp={handleMouseUp}
@@ -318,7 +320,10 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
                       className="object-cover object-center filter blur-[0.5px] contrast-75 brightness-75 mix-blend-luminosity"
                     />
                     <div className="absolute inset-0 bg-[#1B0B0F]/35 mix-blend-multiply" />
-                    <div className="absolute top-3 end-3 px-3 py-1.5 rounded-lg bg-[#0A0A0E]/92 border border-[#993B47]/55 text-xs text-[#F5CCD2] font-sans font-semibold">
+                    <div
+                      dir="rtl"
+                      className="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-[#0A0A0E]/92 border border-[#993B47]/55 text-xs text-[#F5CCD2] font-sans font-semibold"
+                    >
                       بديل مغشوش: رغوة + بدون ختم اعتماد
                     </div>
                   </div>
@@ -326,9 +331,9 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
 
                 {/* 2. LEFT SIDE: Original Genuine Product Photographic Render (Clipped) */}
                 <div
-                  className="absolute inset-0 w-full h-full bg-[#0A0D0E] flex items-center justify-center p-4 sm:p-6 border-e border-[#C9A84C]"
+                  className="absolute inset-0 w-full h-full bg-[#0A0D0E] flex items-center justify-center p-4 sm:p-6"
                   style={{
-                    clipPath: `polygon(0% 0%, ${sliderPosition}% 0%, ${sliderPosition}% 100%, 0% 100%)`,
+                    clipPath: `inset(0 ${100 - sliderPosition}% 0 0)`,
                   }}
                 >
                   <div className="relative w-full h-full rounded-xl overflow-hidden flex items-center justify-center">
@@ -341,17 +346,20 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
                       className="object-cover object-center contrast-110 brightness-95"
                     />
                     <div className="absolute inset-0 bg-gold/10 mix-blend-overlay" />
-                    <div className="absolute top-3 start-3 px-3 py-1.5 rounded-lg bg-[#0A0A0E]/92 border border-gold/45 text-xs text-champagne font-sans font-semibold flex items-center gap-1.5">
+                    <div
+                      dir="rtl"
+                      className="absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-[#0A0A0E]/92 border border-gold/45 text-xs text-champagne font-sans font-semibold flex items-center gap-1.5"
+                    >
                       <VerifiedCheckIcon size={14} color="#C9A84C" />
                       <span>الأصلي المعتمد: مصرح ومطابق للمعايير</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 3. CENTER DRAGGABLE HANDLE DIVIDER (Using logical insetInlineStart) */}
+                {/* 3. CENTER DRAGGABLE HANDLE DIVIDER (Aligned with physical LTR clipPath) */}
                 <div
                   className="absolute top-0 bottom-0 w-[2px] bg-gradient-to-b from-[#FCF6BA] via-[#C9A84C] to-[#B38728] shadow-[0_0_12px_#C9A84C] pointer-events-none"
-                  style={{ insetInlineStart: `${sliderPosition}%` }}
+                  style={{ left: `${sliderPosition}%` }}
                 >
                   <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-10 h-10 rounded-full bg-gradient-to-r from-[#BF953F] to-[#B38728] border-2 border-white shadow-[0_0_15px_rgba(201,168,76,0.8)] flex items-center justify-center text-obsidian-dark font-bold text-xs select-none">
                     ⟨ ⟩
@@ -440,24 +448,35 @@ export function AuthenticityCompareSlider(props: AuthenticityCompareSliderProps)
                 <span>مشاهدة شروحات فحص القوام والعبوة</span>
               </button>
 
-              <div className="grid grid-cols-2 gap-2 text-xs font-sans">
-                <a
-                  href="https://www.tiktok.com/@tamiffttah"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-champagne flex items-center justify-center font-semibold transition truncate"
-                >
-                  مقاطع تيك توك ←
-                </a>
-                <a
-                  href="https://www.instagram.com/tamifttah"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-champagne flex items-center justify-center font-semibold transition truncate"
-                >
-                  إنستغرام المتجر ←
-                </a>
-              </div>
+              {(() => {
+                const tk = resolveSocialChannel(sf.tenant, 'tiktok');
+                const ig = resolveSocialChannel(sf.tenant, 'instagram');
+                if (!tk && !ig) return null;
+                return (
+                  <div className="grid grid-cols-2 gap-2 text-xs font-sans">
+                    {tk && (
+                      <a
+                        href={tk.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-champagne flex items-center justify-center font-semibold transition truncate"
+                      >
+                        مقاطع تيك توك ←
+                      </a>
+                    )}
+                    {ig && (
+                      <a
+                        href={ig.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-champagne flex items-center justify-center font-semibold transition truncate"
+                      >
+                        إنستغرام المتجر ←
+                      </a>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

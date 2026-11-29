@@ -5,6 +5,8 @@ import {
   getAllAuthenticityGuides,
   saveAuthenticityGuide,
   deleteAuthenticityGuide,
+  hydrateDbFromSupabase,
+  flushDbToSupabase,
 } from '@/core/db/store';
 import { AuthenticityComparisonData } from '@/modules/blocks/types';
 import {
@@ -17,12 +19,14 @@ import {
 } from '@/core/security/guard';
 
 export async function GET() {
+  await hydrateDbFromSupabase();
   const guides = getAllAuthenticityGuides();
   return NextResponse.json({ success: true, guides });
 }
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const raw = await req.json();
     const body = sanitizeObjectDeep(raw);
 
@@ -79,6 +83,7 @@ export async function POST(req: Request) {
       };
 
       saveAuthenticityGuide(productCode, guide);
+      await flushDbToSupabase();
       return NextResponse.json({ success: true, guide });
     }
 
@@ -91,24 +96,25 @@ export async function POST(req: Request) {
       );
     }
 
-    const query = sanitizeText(body.query || body.productName || body.batchCode || body.productId || '', 150);
+    // Direct product guide lookup when productId is sent without a free-text query
+    if (body.productId && !body.query && !body.productName && !body.batchCode) {
+      const pId = sanitizeText(body.productId, 100);
+      const guide = getAuthenticityGuide(pId);
+      return NextResponse.json({ success: true, guide });
+    }
+
+    const query = sanitizeText(body.query || body.productName || body.batchCode || '', 150);
 
     if (query) {
       const verification = verifyBatchCode(query);
       return NextResponse.json({ success: true, verification });
     }
 
-    if (body.productId) {
-      const pId = sanitizeText(body.productId, 100);
-      const guide = getAuthenticityGuide(pId);
-      return NextResponse.json({ success: true, guide });
-    }
-
     return NextResponse.json(
       { success: false, message: 'يرجى كتابة اسم المستحضر للتحقق' },
       { status: 400 }
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'خطأ في التحقق من الأصالة' },
       { status: 500 }
@@ -118,6 +124,7 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -140,8 +147,11 @@ export async function DELETE(req: Request) {
     }
 
     const deleted = deleteAuthenticityGuide(key);
+    if (deleted) {
+      await flushDbToSupabase();
+    }
     return NextResponse.json({ success: deleted });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'فشل حذف المستحضر' },
       { status: 500 }

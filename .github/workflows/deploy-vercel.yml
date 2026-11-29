@@ -20,6 +20,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: CI Quality Gate (Typecheck, Scanners, Production Build, Security & Wiring)
+        run: |
+          npx tsc --noEmit
+          node scripts/scan-emojis.mjs
+          node scripts/scan-brands.mjs
+          npm run build
+          node scripts/verify-security-and-wiring.mjs
 
       - name: Setup Vercel Global Authentication
         env:

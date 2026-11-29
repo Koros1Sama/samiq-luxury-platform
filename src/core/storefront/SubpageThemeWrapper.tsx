@@ -2,13 +2,12 @@
 
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { ThemeId, isValidThemeId, TenantBrandInfo, FeatureFlags, ThemeCurrencyCode } from '@/themes/contract';
 import {
-  BrandPalette,
   ResolvedThemePalette,
   resolveThemePalette,
   getClientActiveTheme,
-  getClientCustomPalette,
 } from './themePalette';
 import { MiftahLogoSvg } from '@/themes/base/luxury-noir/components/MiftahLogoSvg';
 import {
@@ -18,9 +17,6 @@ import {
   DEFAULT_STOREFRONT_TENANT,
   DEFAULT_STOREFRONT_FEATURES,
 } from './StorefrontProvider';
-import { WhatsAppCartDrawer } from '@/themes/base/luxury-noir/components/WhatsAppCartDrawer';
-import { IvoryCartDrawer } from '@/themes/base/ivory-journal/components/IvoryCartDrawer';
-import { ClinicCartDrawer } from '@/themes/base/clinic-lab/components/ClinicCartDrawer';
 import { MobileAppTabBar } from './MobileAppTabBar';
 import { DemoSimulatorGate } from './DemoSimulatorGate';
 import {
@@ -28,6 +24,19 @@ import {
   formatWhatsAppDisplay,
   resolveSocialChannel,
 } from './contactLinks';
+
+const WhatsAppCartDrawer = dynamic(
+  () => import('@/themes/base/luxury-noir/components/WhatsAppCartDrawer').then((m) => m.WhatsAppCartDrawer),
+  { ssr: false }
+);
+const IvoryCartDrawer = dynamic(
+  () => import('@/themes/base/ivory-journal/components/IvoryCartDrawer').then((m) => m.IvoryCartDrawer),
+  { ssr: false }
+);
+const ClinicCartDrawer = dynamic(
+  () => import('@/themes/base/clinic-lab/components/ClinicCartDrawer').then((m) => m.ClinicCartDrawer),
+  { ssr: false }
+);
 
 export interface SubpageThemeContextValue {
   activeTheme: ThemeId;
@@ -90,20 +99,21 @@ function SubpageThemeInner({
   const isLight = palette.isLight;
   const locale = sf.locale || 'ar';
 
+  const { activeTheme: sfTheme, setActiveTheme: sfSetTheme } = sf;
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
         setIsDemoPanel(params.get('demo') === 'panel');
-        const clientTheme = getClientActiveTheme(sf.activeTheme);
-        if (clientTheme && isValidThemeId(clientTheme) && sf.activeTheme !== clientTheme) {
-          sf.setActiveTheme?.(clientTheme);
+        const clientTheme = getClientActiveTheme(sfTheme);
+        if (clientTheme && isValidThemeId(clientTheme) && sfTheme !== clientTheme) {
+          sfSetTheme?.(clientTheme);
         }
       } catch {
         // fallback
       }
     }
-  }, [sf]);
+  }, [sfTheme, sfSetTheme]);
   const isEn = locale === 'en';
   const features = sf.features || DEFAULT_STOREFRONT_FEATURES;
   const tenant = sf.tenant || DEFAULT_STOREFRONT_TENANT;
@@ -331,7 +341,7 @@ function SubpageThemeInner({
                         border: `1px solid ${palette.accent}40`,
                       }}
                     >
-                      M
+                      {(tenant.name || 'م').trim().charAt(0)}
                     </div>
                     <div className="flex flex-col text-start">
                       <span className="font-bold text-sm sm:text-base leading-tight" style={{ color: palette.text }}>
@@ -404,7 +414,7 @@ function SubpageThemeInner({
                       type="button"
                       onClick={() => setActiveTheme('luxury-noir')}
                       className={`min-h-[40px] px-3 rounded-full transition-all ${
-                        activeTheme === 'luxury-noir' ? 'font-bold shadow-xs' : 'opacity-60 hover:opacity-100'
+                        activeTheme === 'luxury-noir' ? 'font-bold shadow-sm' : 'opacity-60 hover:opacity-100'
                       }`}
                       style={{
                         backgroundColor: activeTheme === 'luxury-noir' ? palette.accent : 'transparent',
@@ -418,7 +428,7 @@ function SubpageThemeInner({
                       type="button"
                       onClick={() => setActiveTheme('ivory-journal')}
                       className={`min-h-[40px] px-3 rounded-full transition-all ${
-                        activeTheme === 'ivory-journal' ? 'font-bold shadow-xs' : 'opacity-60 hover:opacity-100'
+                        activeTheme === 'ivory-journal' ? 'font-bold shadow-sm' : 'opacity-60 hover:opacity-100'
                       }`}
                       style={{
                         backgroundColor: activeTheme === 'ivory-journal' ? palette.accent : 'transparent',
@@ -432,7 +442,7 @@ function SubpageThemeInner({
                       type="button"
                       onClick={() => setActiveTheme('clinic-lab')}
                       className={`min-h-[40px] px-3 rounded-full transition-all ${
-                        activeTheme === 'clinic-lab' ? 'font-bold shadow-xs' : 'opacity-60 hover:opacity-100'
+                        activeTheme === 'clinic-lab' ? 'font-bold shadow-sm' : 'opacity-60 hover:opacity-100'
                       }`}
                       style={{
                         backgroundColor: activeTheme === 'clinic-lab' ? palette.accent : 'transparent',
@@ -488,7 +498,7 @@ function SubpageThemeInner({
                   </svg>
                   {sf.cart?.count > 0 && (
                     <span
-                      className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-full text-xs font-bold flex items-center justify-center leading-none text-white shadow-xs tabular-nums"
+                      className="absolute -top-1.5 -end-1.5 min-w-[20px] h-[20px] px-1 rounded-full text-xs font-bold flex items-center justify-center leading-none text-white shadow-sm tabular-nums"
                       style={{ backgroundColor: '#D9534F' }}
                     >
                       {sf.cart.count}

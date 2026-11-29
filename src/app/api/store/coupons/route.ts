@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAllCoupons, validateCoupon } from '@/core/db/store';
+import { getAllCoupons, hydrateDbFromSupabase, validateCoupon } from '@/core/db/store';
 import { ThemeCurrencyCode } from '@/themes/contract';
 import {
   checkRateLimit,
@@ -8,6 +8,7 @@ import {
   sanitizeObjectDeep,
   sanitizeText,
   verifyAdminAuth,
+  verifyCustomerSession,
 } from '@/core/security/guard';
 import {
   handleAdminCreateCoupon,
@@ -16,12 +17,20 @@ import {
 } from '@/core/store/couponApiHandlers';
 
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const auth = verifyAdminAuth(req);
   const allCoupons = getAllCoupons();
 
   if (!auth.authorized) {
+    const now = Date.now();
+    // Never leak private loyalty coupons, expired codes, or exhausted coupons publicly
     const publicCoupons = allCoupons
-      .filter((c) => c.isActive)
+      .filter((c) => {
+        if (!c.isActive || c.isPrivate || c.ownerCustomerId) return false;
+        if (c.expiresAt && new Date(c.expiresAt).getTime() < now) return false;
+        if (typeof c.maxUses === 'number' && c.usageCount >= c.maxUses) return false;
+        return true;
+      })
       .map((c) => ({
         code: c.code,
         discountPercentage: c.discountPercentage,
@@ -36,10 +45,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const body = sanitizeObjectDeep((await req.json()) as Record<string, unknown>);
 
     if (body.action === 'create' || body.action === 'add') {
-      return handleAdminCreateCoupon(req, body, 'store_coupon');
+      return await handleAdminCreateCoupon(req, body, 'store_coupon');
     }
 
     const ip = getClientIp(req);
@@ -60,7 +70,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ isValid: false, message: 'يرجى إدخال كود الخصم' }, { status: 400 });
     }
 
-    return NextResponse.json(validateCoupon(code, subtotal, currency));
+    const customerSession = verifyCustomerSession(req);
+    return NextResponse.json(validateCoupon(code, subtotal, currency, customerSession.customerId));
   } catch {
     return NextResponse.json({ isValid: false, message: 'خطأ في معالجة الكوبون' }, { status: 500 });
   }

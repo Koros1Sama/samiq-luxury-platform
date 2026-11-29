@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
-import { getPublishedProducts, getDb } from '@/core/db/store';
+import { getPublishedProducts, getDb, hydrateDbFromSupabase } from '@/core/db/store';
 import { PublicProductCardData, toPublicProducts } from '@/core/store/productApiHandlers';
+import { formatWhatsAppDisplay } from '@/core/storefront/contactLinks';
+import { formatCurrency } from '@/core/currency/formatter';
 import {
   checkRateLimit,
   getClientIp,
@@ -10,6 +12,7 @@ import {
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const ip = getClientIp(req);
 
     // Rate limiting: max 15 AI requests per minute per IP
@@ -34,6 +37,7 @@ export async function POST(req: Request) {
     const db = getDb();
     const products = toPublicProducts(getPublishedProducts());
     const storeName = sanitizeText(db.tenant?.name || 'مفتاح الجمال', 100);
+    const activeCurrency = db.tenant?.currency || 'YER';
 
     const apiKey = db.tenant?.notificationConfig?.geminiApiKey || process.env.GEMINI_API_KEY;
 
@@ -42,12 +46,20 @@ export async function POST(req: Request) {
       try {
         const productContext = products
           .slice(0, 10)
-          .map((p) => `- ${p.title} (${p.brand}): ${p.prices.YER} ر.ي / ${p.prices.USD}$ [فئة: ${p.categorySlug}]`)
+          .map((p) => {
+            const activePrice =
+              activeCurrency === 'SAR'
+                ? formatCurrency(p.prices.SAR, 'SAR')
+                : activeCurrency === 'USD'
+                ? formatCurrency(p.prices.USD, 'USD')
+                : formatCurrency(p.prices.YER, 'YER');
+            return `- ${p.title} (${p.brand}): ${activePrice} [فئة: ${p.categorySlug}]`;
+          })
           .join('\n');
 
         const systemPrompt =
           `أنت مستشار المبيعات الذكي الرسمي لمتجر "${storeName}".\n` +
-          `قائمة منتجات المتجر الحالية المتاحة:\n${productContext}\n\n` +
+          `قائمة منتجات المتجر الحالية المتاحة (بعملة المتجر المعتمدة ${activeCurrency}):\n${productContext}\n\n` +
           `قواعد صارمة:\n` +
           `1. تحدث بأسلوب عربي فصيح ومهني ولبق ومختصر.\n` +
           `2. يمنع منعاً باتاً استخدام أي رموز تعبيرية (emojis) نهائياً.\n` +
@@ -56,10 +68,14 @@ export async function POST(req: Request) {
           `5. لا تذكر أي علامات أو شعارات محظورة.`;
 
         const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            signal: AbortSignal.timeout(10_000),
             body: JSON.stringify({
               contents: [
                 {
@@ -141,8 +157,8 @@ export async function POST(req: Request) {
       replyText = 'نوفر توصيلاً فورياً خلال ساعات قليلة داخل أمانة العاصمة صنعاء، وشحناً آمناً لكافة المحافظات (عدن، تعز، إب، حضرموت) خلال 24 إلى 48 ساعة مع إمكانية المعاينة وفحص الباركود قبل الدفع.';
       quickPills = ['مناطق ورسوم التوصيل', 'تأكيد طلب مباشر', 'موقع فرع صنعاء'];
     } else if (queryLower.includes('موظف') || queryLower.includes('إنسان') || queryLower.includes('واتساب') || queryLower.includes('رقم')) {
-      const waNumber = db.tenant?.whatsapp || '967775234989';
-      replyText = `يمكنك التواصل المباشر مع خدمة العملاء في متجر ${storeName} عبر تطبيق واتساب على الرقم ${waNumber}+، وسيسعدنا خدمتكم فوراً.`;
+      const waDisplay = formatWhatsAppDisplay(db.tenant?.contact?.whatsapp || db.tenant?.whatsapp);
+      replyText = `يمكنك التواصل المباشر مع خدمة العملاء في متجر ${storeName} عبر تطبيق واتساب على الرقم ${waDisplay}، وسيسعدنا خدمتكم فوراً.`;
       escalateToHuman = true;
       quickPills = ['محادثة واتساب مباشرة', 'حجز موعد استشارة', 'العودة للكتالوج'];
     }

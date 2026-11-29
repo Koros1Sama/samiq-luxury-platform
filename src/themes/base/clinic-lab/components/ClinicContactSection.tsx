@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits, formatWhatsAppDisplay } from '@/core/storefront/contactLinks';
 import {
   MapPinIcon,
   PhoneIcon,
@@ -11,10 +12,11 @@ import {
 } from './ClinicIcons';
 
 export function ClinicContactSection() {
-  const { tenant, platformMeta, features, branches } = useStorefront();
+  const { tenant, features, branches } = useStorefront();
 
-  const phone = tenant.contact?.phone || tenant.phone || '775234989';
-  const whatsapp = tenant.contact?.whatsapp || tenant.whatsapp || '775234989';
+  const rawWhatsapp = tenant.contact?.whatsapp || tenant.whatsapp || '775234989';
+  const whatsappDigits = formatWhatsAppDigits(rawWhatsapp);
+  const whatsappDisplay = formatWhatsAppDisplay(rawWhatsapp);
   const mapUrl = tenant.contact?.map?.url || tenant.googleMaps || 'https://maps.app.goo.gl/DxsZTHrv2r386bXa9';
   const mapLabel = tenant.contact?.map?.label || 'فرع صنعاء الرئيسي (حدة)';
   const deliveryText = tenant.deliveryCoverage || 'توصيل فوري لجميع مديريات صنعاء وشحن آمن لكافة المحافظات';
@@ -61,7 +63,7 @@ export function ClinicContactSection() {
               href={mapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#CFE8E1] text-[#0F4C4A] border border-[#D4E5E0] inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#CFE8E1] text-[#0F4C4A] border border-[#D4E5E0] inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
             >
               <MapPinIcon size={16} />
               <span>فتح الموقع على خرائط Google</span>
@@ -82,16 +84,16 @@ export function ClinicContactSection() {
                   متاحون للرد السريع وتأكيد الطلبات وإرسال نتائج الفحص
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-[#0F4C4A] block mt-1" dir="ltr">
-                  +967 {whatsapp}
+                  {whatsappDisplay}
                 </span>
               </div>
             </div>
 
             <a
-              href={`https://wa.me/967${whatsapp}`}
+              href={`https://wa.me/${whatsappDigits}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white inline-flex items-center justify-center gap-2 text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
             >
               <WhatsAppIcon size={16} />
               <span>مراسلة واتساب الفورية</span>

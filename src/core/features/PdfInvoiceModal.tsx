@@ -674,7 +674,7 @@ export function PdfInvoiceModal({
                                   ? 'الدرجة 2'
                                   : 'الدرجة 3'}
                                 {isCurrentlySelected && (
-                                  <span className="block text-[10px] text-emerald-400 print:text-emerald-700 font-sans">
+                                  <span className="block text-xs text-emerald-400 print:text-emerald-700 font-sans">
                                     (الباقة المختارة)
                                   </span>
                                 )}
@@ -699,7 +699,7 @@ export function PdfInvoiceModal({
                                     <span className="font-bold text-base text-gold print:text-neutral-950 block">
                                       ${tierPrice.net}
                                     </span>
-                                    <span className="text-[10px] text-emerald-400 print:text-emerald-700 font-sans block">
+                                    <span className="text-xs text-emerald-400 print:text-emerald-700 font-sans block">
                                       خصم {discountPercent}%
                                     </span>
                                   </div>
@@ -766,20 +766,20 @@ export function PdfInvoiceModal({
                               <td className="py-2.5 px-3 font-mono text-muted-dim print:text-neutral-500">{idx + 1}</td>
                               <td className="py-2.5 px-3 space-y-0.5">
                                 <span className="font-bold text-ivory print:text-black block">{addon.nameAr}</span>
-                                <span className="text-[11px] text-muted-lux print:text-neutral-600 block leading-relaxed">
+                                <span className="text-xs text-muted-lux print:text-neutral-600 block leading-relaxed">
                                   {addon.descriptionAr}
                                 </span>
                               </td>
                               <td className="py-2.5 px-3 text-muted-lux print:text-neutral-700 whitespace-nowrap">
                                 {catLabel}
                               </td>
-                              <td className="py-2.5 px-3 text-muted-dim print:text-neutral-500 font-sans text-[11px] whitespace-nowrap">
+                              <td className="py-2.5 px-3 text-muted-dim print:text-neutral-500 font-sans text-xs whitespace-nowrap">
                                 {addon.requires.length > 0 ? formatRequiresLabel(addon.requires) : '—'}
                               </td>
                               <td className="py-2.5 px-3 text-end font-mono whitespace-nowrap">
                                 {addonPrice.hasDiscount ? (
                                   <div className="space-y-0.5">
-                                    <span className="line-through text-muted-dim print:text-neutral-500 text-[11px] block">
+                                    <span className="line-through text-muted-dim print:text-neutral-500 text-xs block">
                                       +${addonPrice.multiplied}
                                     </span>
                                     <span className="font-bold text-xs text-gold print:text-neutral-900 block">
@@ -794,11 +794,11 @@ export function PdfInvoiceModal({
                               </td>
                               <td className="py-2.5 px-3 text-center whitespace-nowrap">
                                 {isSelected ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 print:bg-neutral-200 print:text-neutral-900">
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 print:bg-neutral-200 print:text-neutral-900">
                                     مشمولة بالعرض
                                   </span>
                                 ) : (
-                                  <span className="text-muted-dim print:text-neutral-500 text-[11px]">
+                                  <span className="text-muted-dim print:text-neutral-500 text-xs">
                                     اختيارية
                                   </span>
                                 )}
@@ -827,7 +827,7 @@ export function PdfInvoiceModal({
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 print:bg-neutral-50 print:border-neutral-200 space-y-1.5">
                       <span className="text-gold print:text-neutral-800 font-bold block">النطاق الفرعي المجاني</span>
                       <div className="font-mono text-base font-bold text-ivory print:text-black">$0 / مدى الحياة</div>
-                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-[11px]">
+                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-xs">
                         نطاق فرعي رسمي على samiq.shop مشمول مجاناً مدى الحياة مع شهادة SSL عالمية مشفرة.
                       </p>
                     </div>
@@ -835,7 +835,7 @@ export function PdfInvoiceModal({
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 print:bg-neutral-50 print:border-neutral-200 space-y-1.5">
                       <span className="text-gold print:text-neutral-800 font-bold block">النطاق العالمي (.com)</span>
                       <div className="font-mono text-base font-bold text-ivory print:text-black">$20 / سنوياً</div>
-                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-[11px]">
+                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-xs">
                         حجز النطاق الدولي باسم علامتك التجارية مع تجديد سنوي وإدارة DNS وشهادة SSL مشفرة.
                       </p>
                     </div>
@@ -843,7 +843,7 @@ export function PdfInvoiceModal({
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 print:bg-neutral-50 print:border-neutral-200 space-y-1.5">
                       <span className="text-gold print:text-neutral-800 font-bold block">النطاق المحلي اليمني (.ye)</span>
                       <div className="font-mono text-base font-bold text-ivory print:text-black">$45 / سنوياً</div>
-                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-[11px]">
+                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-xs">
                         إجراءات الحجز والتوثيق والربط السحابي للنطاقات الرسمية المحلية لدى الجهات المختصة.
                       </p>
                     </div>
@@ -851,7 +851,7 @@ export function PdfInvoiceModal({
                     <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/5 print:bg-neutral-50 print:border-neutral-200 space-y-1.5">
                       <span className="text-gold print:text-neutral-800 font-bold block">الاستضافة السحابية الفائقة</span>
                       <div className="font-mono text-base font-bold text-ivory print:text-black">$45 / سنوياً</div>
-                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-[11px]">
+                      <p className="text-muted-lux print:text-neutral-600 leading-relaxed text-xs">
                         السنة الأولى مشمولة مجاناً ($0). التجديد يبدأ من السنة الثانية لسيرفرات Edge فائقة السرعة.
                       </p>
                     </div>

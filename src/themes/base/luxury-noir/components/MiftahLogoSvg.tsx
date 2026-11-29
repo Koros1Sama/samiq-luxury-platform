@@ -1,16 +1,42 @@
+'use client';
+
 import React from 'react';
+import { useOptionalStorefront } from '@/core/storefront/StorefrontProvider';
 
 interface MiftahLogoSvgProps {
   className?: string;
   size?: number;
   showText?: boolean;
+  brandName?: string;
+  brandTagline?: string;
+}
+
+function deriveMonogram(name: string): string {
+  const clean = name.trim();
+  if (!clean || clean === 'مفتاح الجمال') return 'مـج';
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0].charAt(0)}${words[1].charAt(0)}`;
+  }
+  return clean.slice(0, 2);
 }
 
 export function MiftahLogoSvg({
   className = '',
   size = 48,
   showText = true,
+  brandName,
+  brandTagline,
 }: MiftahLogoSvgProps) {
+  const sf = useOptionalStorefront();
+  const resolvedName = brandName || sf?.tenant?.name || 'مفتاح الجمال';
+  const resolvedTagline =
+    brandTagline ||
+    (resolvedName === 'مفتاح الجمال'
+      ? 'لكشف المقلد'
+      : sf?.tenant?.tagline || 'متجر أصلي معتمد');
+  const monogram = deriveMonogram(resolvedName);
+
   return (
     <div className={`flex items-center gap-2.5 select-none ${className}`}>
       {/* Golden Emblem Badge */}
@@ -49,7 +75,7 @@ export function MiftahLogoSvg({
               fontFamily="var(--font-amiri), serif"
               textAnchor="middle"
             >
-              مـج
+              {monogram}
             </text>
           </svg>
         </div>
@@ -59,10 +85,10 @@ export function MiftahLogoSvg({
       {showText && (
         <div className="flex flex-col text-start min-w-0 leading-tight">
           <span className="font-serif text-sm sm:text-2xl font-bold bg-gradient-to-r from-[#BF953F] via-[#FCF6BA] to-[#B38728] bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(201,168,76,0.3)] truncate max-w-[125px] sm:max-w-none">
-            مفتاح الجمال
+            {resolvedName}
           </span>
           <span className="hidden sm:block text-xs text-champagne font-sans font-medium truncate max-w-[125px] sm:max-w-none mt-0.5">
-            لكشف المقلد
+            {resolvedTagline}
           </span>
         </div>
       )}

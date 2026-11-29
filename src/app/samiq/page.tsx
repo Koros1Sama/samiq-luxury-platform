@@ -813,7 +813,7 @@ export default function SamiqShowcasePage() {
                     </div>
 
                     {/* Direct Addons to Tier 1 */}
-                    <div className="mr-6 pr-4 border-r-2 border-white/10 space-y-2 pt-2">
+                    <div className="ms-6 ps-4 border-s-2 border-white/10 space-y-2 pt-2">
                       <span className="text-xs text-[#8E8B85] font-semibold block">
                         إضافات المستوى الأول المباشرة:
                       </span>
@@ -875,7 +875,7 @@ export default function SamiqShowcasePage() {
 
                     {/* Direct Addons to Tier 2 */}
                     {customFeatures.includes('tier_2_editable') && (
-                      <div className="mr-6 pr-4 border-r-2 border-white/10 space-y-2 pt-2 animate-fadeIn">
+                      <div className="ms-6 ps-4 border-s-2 border-white/10 space-y-2 pt-2 animate-fadeIn">
                         <span className="text-xs text-[#8E8B85] font-semibold block">
                           إضافات المستوى الثاني والشات بوت:
                         </span>
@@ -907,7 +907,7 @@ export default function SamiqShowcasePage() {
 
                         {/* Channels under AI Chatbot */}
                         {customFeatures.includes('ai_chatbot') && (
-                          <div className="mr-4 pr-3 border-r-2 border-sky-400/30 space-y-2 pt-2">
+                          <div className="ms-4 ps-3 border-s-2 border-sky-400/30 space-y-2 pt-2">
                             <span className="text-xs text-sky-400 font-bold block">
                               قنوات التواصل الاجتماعي المربوطة بالشات بوت:
                             </span>
@@ -967,7 +967,7 @@ export default function SamiqShowcasePage() {
 
                     {/* Direct Addons to Tier 3 */}
                     {customFeatures.includes('tier_3_catalog') && (
-                      <div className="mr-6 pr-4 border-r-2 border-white/10 space-y-3 pt-2 animate-fadeIn">
+                      <div className="ms-6 ps-4 border-s-2 border-white/10 space-y-3 pt-2 animate-fadeIn">
                         <span className="text-xs text-[#8E8B85] font-semibold block">
                           ملحقات المستوى الثالث والكتالوج:
                         </span>
@@ -1065,7 +1065,7 @@ export default function SamiqShowcasePage() {
                       value={clientStoreTitle}
                       onChange={(e) => setClientStoreTitle(e.target.value)}
                       placeholder="مثال: متجر أصالة، عيادة النخبة..."
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-hidden font-semibold"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-none font-semibold"
                     />
                   </div>
 
@@ -1079,7 +1079,7 @@ export default function SamiqShowcasePage() {
                       value={clientContactName}
                       onChange={(e) => setClientContactName(e.target.value)}
                       placeholder="مثال: الأستاذ محمد"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-none"
                     />
                   </div>
 
@@ -1091,7 +1091,7 @@ export default function SamiqShowcasePage() {
                     <select
                       value={selectedTemplate}
                       onChange={(e) => setSelectedTemplate(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/15 text-xs text-[#FAF7F2] focus:border-[#C9A84C] outline-none"
                     >
                       {TEMPLATE_PREVIEWS.map((tpl) => (
                         <option key={tpl.id} value={tpl.id} className="bg-[#070709] text-[#FAF7F2]">

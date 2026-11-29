@@ -1,8 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { getDb } from '@/core/db/store';
+import { getDb, getPublishedProducts, hydrateDbFromSupabase } from '@/core/db/store';
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://miftah-beauty.samiq.com';
+export const dynamic = 'force-dynamic';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  await hydrateDbFromSupabase();
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://samiq-luxury-platform.vercel.app';
   const db = getDb();
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -30,23 +33,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'monthly',
       priority: 0.7,
     },
-    {
-      url: `${baseUrl}/account`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.6,
-    },
   ];
 
-  const productPages: MetadataRoute.Sitemap = (db.products || []).map((product) => ({
-    url: `${baseUrl}/product/${product.id}`,
+  const productPages: MetadataRoute.Sitemap = getPublishedProducts().map((product) => ({
+    url: `${baseUrl}/product/${encodeURIComponent(product.slug || product.id)}`,
     lastModified: new Date(),
     changeFrequency: 'weekly',
     priority: 0.8,
   }));
 
   const blogPages: MetadataRoute.Sitemap = (db.blogPosts || []).map((post) => ({
-    url: `${baseUrl}/blog/${post.slug}`,
+    url: `${baseUrl}/blog/${encodeURIComponent(post.slug)}`,
     lastModified: new Date(post.publishedAt || Date.now()),
     changeFrequency: 'monthly',
     priority: 0.7,

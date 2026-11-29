@@ -26,19 +26,25 @@ export function DeferredMount({ children, minHeight = 160, id }: DeferredMountPr
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
+        if (
+          entries.some(
+            (e) =>
+              e.isIntersecting &&
+              (window.scrollY > 0 || e.boundingClientRect.top < window.innerHeight)
+          )
+        ) {
           setShouldMount(true);
           observer.disconnect();
         }
       },
-      { rootMargin: '320px 0px' }
+      { rootMargin: '0px 0px' }
     );
 
     observer.observe(node);
 
     const onScrollOrMove = () => {
       const rect = node.getBoundingClientRect();
-      if (rect.top < window.innerHeight + 480) {
+      if (rect.top < window.innerHeight + 400) {
         setShouldMount(true);
         observer.disconnect();
       }

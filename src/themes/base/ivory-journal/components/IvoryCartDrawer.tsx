@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
 import { useCheckout, PaymentMethodType } from '@/core/storefront/useCheckout';
@@ -18,8 +18,17 @@ import {
 export function IvoryCartDrawer() {
   const { cart, currency, features } = useStorefront();
   const checkout = useCheckout();
+  const [checkoutError, setCheckoutError] = useState('');
 
   if (!cart.isOpen) return null;
+
+  const handleCheckoutSubmit = async () => {
+    setCheckoutError('');
+    const result = await checkout.submitOrder({ redirectWhatsApp: true });
+    if (!result.success && result.error) {
+      setCheckoutError(result.error);
+    }
+  };
 
   const paymentOptions: { id: PaymentMethodType; label: string }[] = [
     { id: 'cod', label: 'الدفع عند الاستلام (كاش)' },
@@ -109,7 +118,7 @@ export function IvoryCartDrawer() {
                           type="button"
                           aria-label="تقليل الكمية"
                           onClick={() => cart.setQty(item.id, item.quantity - 1)}
-                          className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#1B1612] hover:bg-[#E8E2D8]"
+                          className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#1B1612] hover:bg-[#E8E2D8]"
                         >
                           <MinusIcon size={14} />
                         </button>
@@ -120,7 +129,7 @@ export function IvoryCartDrawer() {
                           type="button"
                           aria-label="زيادة الكمية"
                           onClick={() => cart.setQty(item.id, item.quantity + 1)}
-                          className="w-8 h-8 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#1B1612] hover:bg-[#E8E2D8]"
+                          className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#1B1612] hover:bg-[#E8E2D8]"
                         >
                           <PlusIcon size={14} />
                         </button>
@@ -353,11 +362,20 @@ export function IvoryCartDrawer() {
               </div>
             </div>
 
+            {checkoutError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-md bg-[#FDF2F2] border border-[#E6B8B8] text-[#9B2C2C] text-xs font-sans font-medium"
+              >
+                {checkoutError}
+              </div>
+            )}
+
             {/* Submit Order via WhatsApp */}
             <button
               type="button"
               disabled={checkout.isSubmitting}
-              onClick={() => checkout.submitOrder({ redirectWhatsApp: true })}
+              onClick={handleCheckoutSubmit}
               className="w-full min-h-[44px] px-6 py-3.5 rounded-md bg-[#1B1612] text-[#FAF7F2] hover:bg-[#332E27] font-sans font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.99] disabled:opacity-50"
             >
               <WhatsAppIcon size={18} color="#25D366" />

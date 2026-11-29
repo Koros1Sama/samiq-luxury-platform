@@ -57,31 +57,54 @@ export default function PlatformSuperAdminPage() {
   const [passcodeError, setPasscodeError] = useState<string>('');
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const isAuth = localStorage.getItem('samiq_platform_owner_auth') === 'true';
-      const urlParams = new URLSearchParams(window.location.search);
-      const keyParam = urlParams.get('key') || urlParams.get('passcode');
-      if (isAuth || keyParam === 'samiq2026') {
-        setIsOwnerAuthenticated(true);
-        localStorage.setItem('samiq_platform_owner_auth', 'true');
-      }
-    }
+    fetch('/api/admin/auth', { credentials: 'same-origin' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.authenticated && data?.role === 'owner') {
+          setIsOwnerAuthenticated(true);
+        } else {
+          setIsOwnerAuthenticated(false);
+          localStorage.removeItem('samiq_platform_owner_auth');
+        }
+      })
+      .catch(() => {
+        setIsOwnerAuthenticated(false);
+      });
   }, []);
 
-  const handleUnlockStudio = (e: React.FormEvent) => {
+  const handleUnlockStudio = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passcodeAttempt.trim() === 'samiq2026') {
-      setIsOwnerAuthenticated(true);
-      setPasscodeError('');
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('samiq_platform_owner_auth', 'true');
+    setPasscodeError('');
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ passcode: passcodeAttempt.trim() }),
+      });
+      const data = await res.json();
+      if (data?.success && data?.authenticated && data?.role === 'owner') {
+        setIsOwnerAuthenticated(true);
+        setPasscodeError('');
+      } else if (data?.authenticated && data?.role !== 'owner') {
+        setPasscodeError('هذا الرمز مخصص للتاجر فقط. بوابة سَامِق تتطلب رمز المالك (Owner).');
+      } else {
+        setPasscodeError(data?.message || 'رمز المرور غير صحيح. هذه البوابة مخصصة حصرياً لمالك منصة سَامِق.');
       }
-    } else {
-      setPasscodeError('رمز المرور غير صحيح. هذه البوابة مخصصة حصرياً لمالك منصة سَامِق.');
+    } catch {
+      setPasscodeError('تعذر الاتصال بخادم المصادقة، يرجى المحاولة مجدداً.');
     }
   };
 
-  const handleLockStudio = () => {
+  const handleLockStudio = async () => {
+    try {
+      await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
     setIsOwnerAuthenticated(false);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('samiq_platform_owner_auth');
@@ -162,7 +185,7 @@ export default function PlatformSuperAdminPage() {
     themeId: 'luxury-noir' as ThemeId,
     whatsapp: '967770000000',
     city: 'صنعاء',
-    adminPasscode: 'samiq2026',
+    adminPasscode: '',
     setupPriceUsd: 235,
   });
 
@@ -221,9 +244,7 @@ export default function PlatformSuperAdminPage() {
 
       try {
         const res = await fetch('/api/platform/config', {
-          headers: {
-            'x-samiq-admin-token': 'miftah2026',
-          },
+          credentials: 'same-origin',
         });
         const data = await res.json();
         if (data.success) {
@@ -274,9 +295,9 @@ export default function PlatformSuperAdminPage() {
     loadPlatformConfig();
   }, [targetMode]);
 
-  // Auto-sync pricing config across tabs, localStorage and server database
+  // Auto-sync pricing config across tabs, localStorage and server database (only when owner authenticated)
   useEffect(() => {
-    if (!isPricingLoaded) return;
+    if (!isPricingLoaded || !isOwnerAuthenticated) return;
 
     const currentConfig: PlatformPricingConfig = {
       priceMultiplier,
@@ -306,8 +327,8 @@ export default function PlatformSuperAdminPage() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-samiq-admin-token': 'miftah2026',
           },
+          credentials: 'same-origin',
           body: JSON.stringify({ pricingConfig: currentConfig }),
         });
       } catch (err) {
@@ -318,6 +339,7 @@ export default function PlatformSuperAdminPage() {
     return () => clearTimeout(timer);
   }, [
     isPricingLoaded,
+    isOwnerAuthenticated,
     priceMultiplier,
     isDiscountEnabled,
     discountPercent,
@@ -370,8 +392,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({ action: 'apply_client_preset', presetKey }),
       });
       const data = await res.json();
@@ -416,8 +438,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
           action: 'update_tenant',
           tenant: {
@@ -617,8 +639,8 @@ export default function PlatformSuperAdminPage() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-samiq-admin-token': 'miftah2026',
           },
+          credentials: 'same-origin',
           body: JSON.stringify({ projectId: proj.id, setupPriceUsd: num }),
         });
         setSaveSuccessMsg(`تم تحديث عقد التأسيس لمشروع «${proj.name}» إلى $${num}`);
@@ -643,8 +665,8 @@ export default function PlatformSuperAdminPage() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-samiq-admin-token': 'miftah2026',
           },
+          credentials: 'same-origin',
           body: JSON.stringify({ projectId: proj.id, annualHostingMaintenanceUsd: newHosting }),
         });
         setSaveSuccessMsg(`تم تحديث التجديد السنوي لمشروع «${proj.name}» إلى $${num}/سنوياً`);
@@ -696,8 +718,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
           projectId: selectedProjectId,
           themeId: activeTheme,
@@ -764,8 +786,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
           action: 'create_project',
           name: newProjectForm.name.trim(),
@@ -822,8 +844,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({
           action: 'delete_project',
           projectId: projId,
@@ -861,8 +883,8 @@ export default function PlatformSuperAdminPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-samiq-admin-token': 'miftah2026',
         },
+        credentials: 'same-origin',
         body: JSON.stringify({ platformMeta: platformMetaState }),
       });
       const data = await res.json();
@@ -907,7 +929,7 @@ export default function PlatformSuperAdminPage() {
         <button
           type="button"
           onClick={() => toggleFeatureWithCascade(id)}
-          className="w-full text-start flex items-start gap-2.5 focus:outline-hidden"
+          className="w-full text-start flex items-start gap-2.5 focus:outline-none"
         >
           <span
             className={`w-2.5 h-2.5 mt-1.5 rounded-full shrink-0 transition-colors ${
@@ -1243,7 +1265,7 @@ export default function PlatformSuperAdminPage() {
                   value={quoteProjectTitle}
                   onChange={(e) => setQuoteProjectTitle(e.target.value)}
                   placeholder="مثال: مجوهرات الملكة، عطور الأصالة، عيادة النخبة..."
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-sm font-semibold"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-sm font-semibold"
                 />
               </div>
             ) : (
@@ -1257,7 +1279,7 @@ export default function PlatformSuperAdminPage() {
                     const proj = projects.find((p) => p.id === e.target.value);
                     if (proj) handleSelectFleetProject(proj);
                   }}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-sm font-semibold"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-sm font-semibold"
                 >
                   {projects.map((proj) => (
                     <option key={proj.id} value={proj.id} className="bg-obsidian text-ivory">
@@ -1277,7 +1299,7 @@ export default function PlatformSuperAdminPage() {
                 value={quoteClientName}
                 onChange={(e) => setQuoteClientName(e.target.value)}
                 placeholder="مثال: الأستاذ محمد"
-                className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-sm"
+                className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-sm"
               />
             </div>
 
@@ -1295,7 +1317,7 @@ export default function PlatformSuperAdminPage() {
                     setCustomDiscountUsd(Math.max(0, Number(e.target.value) || 0));
                   }}
                   placeholder="0"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-hidden text-sm"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-none text-sm"
                 />
                 <span className="absolute end-3 top-3 text-muted-dim text-xs">$ خصم</span>
               </div>
@@ -1366,7 +1388,7 @@ export default function PlatformSuperAdminPage() {
                       setPriceMultiplier(Number(val.toFixed(2)));
                     }
                   }}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory font-mono font-bold focus:border-gold outline-hidden text-sm"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory font-mono font-bold focus:border-gold outline-none text-sm"
                 />
                 <span className="absolute end-3 top-3 text-muted-dim text-xs">معامل ×</span>
               </div>
@@ -1387,7 +1409,7 @@ export default function PlatformSuperAdminPage() {
                     }}
                     className={`px-2 py-1 rounded-lg text-xs font-mono font-bold transition border ${
                       priceMultiplier === item.val
-                        ? 'bg-gold text-obsidian-dark border-gold shadow-xs'
+                        ? 'bg-gold text-obsidian-dark border-gold shadow-sm'
                         : 'bg-white/5 text-muted-lux hover:text-ivory border-white/10 hover:border-white/20'
                     }`}
                   >
@@ -1436,7 +1458,7 @@ export default function PlatformSuperAdminPage() {
                         setIsMatchOriginal(false);
                         setDiscountPercent(Math.max(0, Math.min(90, Number(e.target.value) || 0)));
                       }}
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-hidden text-sm disabled:opacity-40"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-none text-sm disabled:opacity-40"
                     />
                     <span className="absolute end-3 top-3 text-muted-dim text-xs">%</span>
                   </div>
@@ -1454,7 +1476,7 @@ export default function PlatformSuperAdminPage() {
                         setCustomDiscountUsd(Math.max(0, Number(e.target.value) || 0));
                       }}
                       placeholder="0"
-                      className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-hidden text-sm"
+                      className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-none text-sm"
                     />
                     <span className="absolute end-3 top-3 text-muted-dim text-xs">$</span>
                   </div>
@@ -1753,7 +1775,7 @@ export default function PlatformSuperAdminPage() {
                       value={newProjectForm.name}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, name: e.target.value })}
                       placeholder="مثال: مخبز روز الحرفي"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                     />
                   </div>
 
@@ -1765,7 +1787,7 @@ export default function PlatformSuperAdminPage() {
                       value={newProjectForm.slug}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, slug: e.target.value })}
                       placeholder="rose-bakery"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden dir-ltr text-end"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none dir-ltr text-end"
                     />
                   </div>
 
@@ -1774,7 +1796,7 @@ export default function PlatformSuperAdminPage() {
                     <select
                       value={newProjectForm.industryAr}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, industryAr: e.target.value })}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                     >
                       <option value="العناية بالبشرة والمكياج" className="bg-obsidian text-ivory">العناية بالبشرة والمكياج</option>
                       <option value="المطاعم والمقاهي المختصة" className="bg-obsidian text-ivory">المطاعم والمقاهي المختصة</option>
@@ -1790,7 +1812,7 @@ export default function PlatformSuperAdminPage() {
                     <select
                       value={newProjectForm.domainType}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, domainType: e.target.value as any })}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                     >
                       <option value="custom_com" className="bg-obsidian text-ivory">دومين عالمي رسمي .com ($20 / سنوياً)</option>
                       <option value="subdomain_free" className="bg-obsidian text-ivory">نطاق فرعي مجاني samiq.shop ($0 / سنوياً)</option>
@@ -1803,7 +1825,7 @@ export default function PlatformSuperAdminPage() {
                     <select
                       value={newProjectForm.themeId}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, themeId: e.target.value as ThemeId })}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                     >
                       <option value="luxury-noir" className="bg-obsidian text-ivory">أسود رخامي فاخر (Luxury Noir)</option>
                       <option value="ivory-journal" className="bg-obsidian text-ivory">حرير عاجي تحريري (Ivory Journal)</option>
@@ -1818,7 +1840,7 @@ export default function PlatformSuperAdminPage() {
                       min="0"
                       value={newProjectForm.setupPriceUsd}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, setupPriceUsd: Math.max(0, Number(e.target.value) || 0) })}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden font-mono"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none font-mono"
                     />
                   </div>
 
@@ -1829,7 +1851,7 @@ export default function PlatformSuperAdminPage() {
                       value={newProjectForm.whatsapp}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, whatsapp: e.target.value })}
                       placeholder="967770000000"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden dir-ltr text-end"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none dir-ltr text-end"
                     />
                   </div>
 
@@ -1840,7 +1862,7 @@ export default function PlatformSuperAdminPage() {
                       value={newProjectForm.city}
                       onChange={(e) => setNewProjectForm({ ...newProjectForm, city: e.target.value })}
                       placeholder="صنعاء"
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                     />
                   </div>
                 </div>
@@ -2149,7 +2171,7 @@ export default function PlatformSuperAdminPage() {
                   min="0"
                   value={projectAnnualDomainUsd}
                   onChange={(e) => setProjectAnnualDomainUsd(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                 />
               </div>
               <p className="text-xs text-muted-dim leading-snug">
@@ -2186,7 +2208,7 @@ export default function PlatformSuperAdminPage() {
                     value={projectFirstYearHostingUsd}
                     onChange={(e) => setProjectFirstYearHostingUsd(Math.max(0, Number(e.target.value) || 0))}
                     placeholder="0 (مجاناً)"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                   />
                 </div>
 
@@ -2200,7 +2222,7 @@ export default function PlatformSuperAdminPage() {
                     min="0"
                     value={projectAnnualHostingUsd}
                     onChange={(e) => setProjectAnnualHostingUsd(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                   />
                 </div>
               </div>
@@ -2267,7 +2289,7 @@ export default function PlatformSuperAdminPage() {
                   min="0"
                   value={projectAnnualAiUsd}
                   onChange={(e) => setProjectAnnualAiUsd(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                 />
               </div>
               <p className="text-xs text-muted-dim leading-snug">
@@ -2975,7 +2997,7 @@ export default function PlatformSuperAdminPage() {
                         setCustomDiscountUsd(Math.max(0, Number(e.target.value) || 0));
                       }}
                       placeholder="0"
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-hidden text-xs"
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-white/5 border border-white/10 text-emerald-400 font-mono font-bold focus:border-gold outline-none text-xs"
                     />
                     <span className="absolute end-3 top-2.5 text-muted-dim text-xs">$ خصم</span>
                   </div>
@@ -3041,7 +3063,7 @@ export default function PlatformSuperAdminPage() {
                     min="0"
                     value={projectAnnualDomainUsd}
                     onChange={(e) => setProjectAnnualDomainUsd(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                   />
                 </div>
 
@@ -3056,7 +3078,7 @@ export default function PlatformSuperAdminPage() {
                     min="0"
                     value={projectAnnualHostingUsd}
                     onChange={(e) => setProjectAnnualHostingUsd(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                   />
                 </div>
 
@@ -3073,7 +3095,7 @@ export default function PlatformSuperAdminPage() {
                     min="0"
                     value={projectAnnualAiUsd}
                     onChange={(e) => setProjectAnnualAiUsd(Math.max(0, Number(e.target.value) || 0))}
-                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden text-xs font-mono font-bold"
+                    className="w-full min-h-[38px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none text-xs font-mono font-bold"
                   />
                 </div>
               </div>
@@ -3144,7 +3166,7 @@ export default function PlatformSuperAdminPage() {
         {isHudCollapsed ? (
           <aside
             aria-label="الشارة الطافية الذكية للتسعير الحي"
-            className="fixed bottom-3 left-3 sm:bottom-4 sm:left-6 z-40 max-w-[calc(100vw-24px)] bg-[#0e0d13]/95 backdrop-blur-xl border border-gold/50 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_20px_rgba(201,168,76,0.25)] rounded-full px-3 py-1.5 flex items-center gap-2 transition-all duration-300 animate-fadeIn"
+            className="fixed bottom-3 end-3 sm:bottom-4 sm:end-6 z-40 max-w-[calc(100vw-24px)] bg-[#0e0d13]/95 backdrop-blur-xl border border-gold/50 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_20px_rgba(201,168,76,0.25)] rounded-full px-3 py-1.5 flex items-center gap-2 transition-all duration-300 animate-fadeIn"
             dir="rtl"
           >
             <span className="w-2 h-2 rounded-full bg-gold animate-pulse shrink-0" />
@@ -3168,7 +3190,7 @@ export default function PlatformSuperAdminPage() {
         ) : (
           <aside
             aria-label="الشارة الطافية الذكية للتسعير الحي"
-            className="fixed bottom-3 left-3 right-3 sm:right-auto sm:bottom-4 sm:left-6 z-40 max-w-[calc(100vw-24px)] sm:max-w-[95vw] bg-[#0e0d13]/95 backdrop-blur-xl border border-gold/50 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_20px_rgba(201,168,76,0.25)] rounded-2xl sm:rounded-full px-3 py-2 flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 transition-all duration-300 animate-fadeIn"
+            className="fixed bottom-3 inset-x-3 sm:start-auto sm:bottom-4 sm:end-6 z-40 max-w-[calc(100vw-24px)] sm:max-w-[95vw] bg-[#0e0d13]/95 backdrop-blur-xl border border-gold/50 shadow-[0_10px_35px_rgba(0,0,0,0.7),0_0_20px_rgba(201,168,76,0.25)] rounded-2xl sm:rounded-full px-3 py-2 flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 transition-all duration-300 animate-fadeIn"
             dir="rtl"
           >
             {/* Live Indicator & Multiplier */}
@@ -3281,7 +3303,7 @@ export default function PlatformSuperAdminPage() {
                 onChange={(e) =>
                   setPlatformMetaState({ ...platformMetaState, developerTelegramHandle: e.target.value })
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden dir-ltr text-end"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none dir-ltr text-end"
                 placeholder="KorosSenpai"
               />
             </div>
@@ -3294,7 +3316,7 @@ export default function PlatformSuperAdminPage() {
                 onChange={(e) =>
                   setPlatformMetaState({ ...platformMetaState, developerTelegramUrl: e.target.value })
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden dir-ltr text-end"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none dir-ltr text-end"
                 placeholder="https://t.me/KorosSenpai"
               />
             </div>
@@ -3307,7 +3329,7 @@ export default function PlatformSuperAdminPage() {
                 onChange={(e) =>
                   setPlatformMetaState({ ...platformMetaState, platformNameAr: e.target.value })
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none"
                 placeholder="سَامِق"
               />
             </div>
@@ -3320,7 +3342,7 @@ export default function PlatformSuperAdminPage() {
                 onChange={(e) =>
                   setPlatformMetaState({ ...platformMetaState, showcasePath: e.target.value })
                 }
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-hidden dir-ltr text-end"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white/5 border border-white/10 text-ivory focus:border-gold outline-none dir-ltr text-end"
                 placeholder="/samiq"
               />
             </div>

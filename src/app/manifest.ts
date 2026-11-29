@@ -1,10 +1,21 @@
 import type { MetadataRoute } from 'next';
+import { getDb, hydrateDbFromSupabase } from '@/core/db/store';
 
-export default function manifest(): MetadataRoute.Manifest {
+export const dynamic = 'force-dynamic';
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  await hydrateDbFromSupabase();
+  const db = getDb();
+  const tenantName = db.tenant?.name || 'مفتاح الجمال';
+  const tenantLegal = db.tenant?.legalName || `${tenantName} — لكشف المقلد`;
+  const description =
+    db.tenant?.tagline ||
+    'المتجر الرائد لمستحضرات التجميل والعناية بالبشرة الموثوقة مع فحص الأصالة وكشف المقلد';
+
   return {
-    name: 'مفتاح الجمال — لكشف المقلد',
-    short_name: 'مفتاح الجمال',
-    description: 'المتجر الرائد لمستحضرات التجميل والعناية بالبشرة الموثوقة مع فحص الأصالة وكشف المقلد باسم المنتج',
+    name: tenantLegal,
+    short_name: tenantName,
+    description,
     start_url: '/',
     display: 'standalone',
     background_color: '#070709',

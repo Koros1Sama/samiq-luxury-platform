@@ -76,29 +76,40 @@ function CustomerAccountContent() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    // 1. Check existing customer session
-    const savedCustomer = localStorage.getItem('samiq_customer');
-    let initialPhone = '';
-    if (savedCustomer) {
-      try {
-        const parsed = JSON.parse(savedCustomer);
-        setCustomer(parsed);
-        setIsLoggedIn(true);
-        initialPhone = parsed?.phone || '';
-      } catch (e) {}
-    }
+    // 1. Verify customer HttpOnly cookie session with server
+    fetch('/api/store/customers', { credentials: 'same-origin' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success && data?.customer) {
+          setCustomer(data.customer);
+          setIsLoggedIn(true);
+          localStorage.setItem('samiq_customer', JSON.stringify(data.customer));
+          if (data.customer.phone) {
+            fetchOrders(data.customer.phone);
+          }
+        } else {
+          localStorage.removeItem('samiq_customer');
+          setIsLoggedIn(false);
+          setCustomer(null);
+        }
+      })
+      .catch(() => {});
 
-    // 2. Check admin auth
-    const adminAuth = localStorage.getItem('samiq_admin_auth');
-    if (adminAuth === 'true') {
-      setIsAdminLoggedIn(true);
-    }
+    // 2. Verify admin HttpOnly cookie session with server
+    fetch('/api/admin/auth', { credentials: 'same-origin' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.authenticated) {
+          setIsAdminLoggedIn(true);
+        } else {
+          localStorage.removeItem('samiq_admin_auth');
+          setIsAdminLoggedIn(false);
+        }
+      })
+      .catch(() => {});
 
-    // 3. Load catalog products & orders
+    // 3. Load catalog products
     fetchProducts();
-    if (initialPhone) {
-      fetchOrders(initialPhone);
-    }
   }, []);
 
   useEffect(() => {
@@ -209,10 +220,10 @@ function CustomerAccountContent() {
     }
   };
 
-  // Quick 1-Click Demo Login
+  // Quick 1-Click Demo Login (only available in explicit ?demo=1 mode)
   const handleQuickDemoCustomer = async () => {
     setLoginPhone('967775001122');
-    setLoginPassword('123456');
+    setLoginPassword('demo2026');
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/store/customers', {
@@ -221,6 +232,8 @@ function CustomerAccountContent() {
         body: JSON.stringify({
           action: 'login',
           phone: '967775001122',
+          password: 'demo2026',
+          allowQuickDemo: true,
         }),
       });
       const data = await res.json();
@@ -229,8 +242,10 @@ function CustomerAccountContent() {
         setIsLoggedIn(true);
         localStorage.setItem('samiq_customer', JSON.stringify(data.customer));
         fetchOrders(data.customer.phone);
+      } else if (data?.message) {
+        setAuthError(data.message);
       }
-    } catch (e) {} finally {
+    } catch {} finally {
       setIsSubmitting(false);
     }
   };
@@ -321,14 +336,31 @@ function CustomerAccountContent() {
   };
 
   // Customer Logout
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/store/customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
     localStorage.removeItem('samiq_customer');
     setIsLoggedIn(false);
     setCustomer(null);
+    setOrders([]);
   };
 
   // Admin Logout
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    try {
+      await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'logout' }),
+      });
+    } catch {}
     localStorage.removeItem('samiq_admin_auth');
     setIsAdminLoggedIn(false);
   };
@@ -885,7 +917,7 @@ function CustomerAccountContent() {
                   <input
                     type="password"
                     required
-                    placeholder="أدخل رمز المرور الإداري (miftah2026 أو samiq2026)..."
+                    placeholder="أدخل رمز المرور الإداري السري..."
                     value={adminPasscode}
                     onChange={(e) => setAdminPasscode(e.target.value)}
                     className="w-full min-h-[44px] px-4 py-3 rounded-xl border text-xs outline-none text-center transition"
@@ -908,23 +940,6 @@ function CustomerAccountContent() {
                 >
                   {isSubmitting ? 'جارٍ التحقق...' : 'دخول لوحة الإدارة المشتركة'}
                 </button>
-
-                {isDemoMode && (
-                  <div className="pt-2 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAdminPasscode('miftah2026');
-                        setIsAdminLoggedIn(true);
-                        localStorage.setItem('samiq_admin_auth', 'true');
-                      }}
-                      className="text-xs hover:underline inline-flex items-center min-h-[40px] px-3 font-semibold"
-                      style={{ color: palette.accent }}
-                    >
-                      استخدام الرمز الافتراضي السريع (miftah2026)
-                    </button>
-                  </div>
-                )}
               </form>
             )}
           </div>
@@ -1211,26 +1226,35 @@ function CustomerAccountContent() {
             {/* -------------------------------------------------------------- */}
             {portalTab === 'orders' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <h3 className="text-base font-serif font-bold" style={{ color: palette.text }}>
                     سجل طلباتك وشحناتك السابقة ({orders.length})
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => alert('تم إرسال طلب تجريبي جديد إلى قاعدة البيانات بنجاح!')}
-                    className="min-h-[44px] px-4 py-2 rounded-xl border text-xs font-sans transition inline-flex items-center"
+                  <Link
+                    href="/track"
+                    className="min-h-[44px] px-4 py-2 rounded-xl border text-xs font-sans font-bold transition inline-flex items-center"
                     style={{
                       backgroundColor: isLight ? '#00000006' : 'rgba(255, 255, 255, 0.05)',
                       borderColor: palette.border,
                       color: palette.accent,
                     }}
                   >
-                    + إنشاء طلب تجريبي
-                  </button>
+                    تتبع طلب برقم المرجع ←
+                  </Link>
                 </div>
 
                 <div className="space-y-3">
-                  {orders.map((o) => (
+                  {orders.map((o) => {
+                    const statusMap: Record<string, { label: string; cls: string }> = {
+                      pending: { label: 'قيد المراجعة', cls: 'bg-amber-950/60 border-amber-500/30 text-amber-300' },
+                      confirmed: { label: 'مؤكد وجارٍ التجهيز', cls: 'bg-emerald-950/60 border-emerald-500/30 text-emerald-300' },
+                      processing: { label: 'قيد التجهيز والفحص', cls: 'bg-sky-950/60 border-sky-500/30 text-sky-300' },
+                      shipped: { label: 'خرج للتوصيل', cls: 'bg-indigo-950/60 border-indigo-500/30 text-indigo-300' },
+                      delivered: { label: 'تم التسليم', cls: 'bg-emerald-950/80 border-emerald-400/40 text-emerald-200' },
+                      cancelled: { label: 'ملغي', cls: 'bg-rose-950/60 border-rose-500/30 text-rose-300' },
+                    };
+                    const statusBadge = statusMap[o.status] || statusMap.pending;
+                    return (
                     <div
                       key={o.id}
                       className="p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -1240,8 +1264,14 @@ function CustomerAccountContent() {
                       }}
                     >
                       <div className="space-y-1.5 text-xs font-sans">
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold" style={{ color: palette.accent }}>{o.orderNumber}</span>
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <Link
+                            href={`/track/${encodeURIComponent(o.orderNumber)}`}
+                            className="font-mono font-bold hover:underline"
+                            style={{ color: palette.accent }}
+                          >
+                            {o.orderNumber}
+                          </Link>
                           <span className="font-semibold" style={{ color: palette.text }}>{o.city} — {o.address}</span>
                         </div>
                         <p style={{ color: palette.muted }}>
@@ -1258,14 +1288,15 @@ function CustomerAccountContent() {
 
                       <div className="text-end shrink-0 space-y-1">
                         <div className="text-base font-bold font-sans" style={{ color: palette.accent }}>
-                          {formatCurrency(o.totalYer, 'YER')}
+                          {formatCurrency(o.totalYer, o.currency || 'YER')}
                         </div>
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-sans font-bold bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
-                          {o.status === 'confirmed' ? 'مؤكد وجارٍ التجهيز' : 'قيد التوصيل'}
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-sans font-bold border ${statusBadge.cls}`}>
+                          {statusBadge.label}
                         </span>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -123,18 +123,27 @@ function BookingsContent() {
     }
   }, [activeBranches, selectedBranch]);
 
-  const [bookingDate, setBookingDate] = useState('2026-11-10');
+  const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const tomorrowIso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  }, []);
+
+  const [bookingDate, setBookingDate] = useState(tomorrowIso);
   const [bookingTime, setBookingTime] = useState('04:30 PM');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [bookingError, setBookingError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerName.trim() || !customerPhone.trim()) return;
 
+    setBookingError('');
     setIsLoading(true);
     try {
       const res = await fetch('/api/store/bookings', {
@@ -151,11 +160,13 @@ function BookingsContent() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setIsSuccess(true);
+      } else {
+        setBookingError(data?.message || (isEn ? 'Could not submit booking. Please try again.' : 'تعذر تسجيل الحجز، يرجى التحقق من البيانات والمحاولة مجدداً.'));
       }
-    } catch (err) {
-      console.error('Booking error:', err);
+    } catch {
+      setBookingError(isEn ? 'Network error while booking. Please try again.' : 'تعذر الاتصال بالخادم حالياً، يرجى المحاولة لاحقاً.');
     } finally {
       setIsLoading(false);
     }
@@ -233,10 +244,12 @@ function BookingsContent() {
               {SERVICES.map((srv) => {
                 const isSelected = selectedService === srv.id;
                 return (
-                  <div
+                  <button
                     key={srv.id}
+                    type="button"
                     onClick={() => setSelectedService(srv.id)}
-                    className="cursor-pointer p-4 rounded-2xl border transition-all"
+                    aria-pressed={isSelected}
+                    className="cursor-pointer p-4 rounded-2xl border transition-all text-start w-full"
                     style={{
                       backgroundColor: isSelected ? `${palette.accent}15` : palette.surface,
                       borderColor: isSelected ? palette.accent : palette.border,
@@ -257,7 +270,7 @@ function BookingsContent() {
                     <span className="text-xs mt-2 block font-sans" style={{ color: palette.muted }}>
                       {isEn ? `Duration: ${srv.durationEn}` : `المدة: ${srv.durationAr}`}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -276,7 +289,7 @@ function BookingsContent() {
                 <select
                   value={selectedBranch}
                   onChange={(e) => setSelectedBranch(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-hidden"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-none"
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
@@ -314,9 +327,10 @@ function BookingsContent() {
                 </label>
                 <input
                   type="date"
+                  min={todayIso}
                   value={bookingDate}
                   onChange={(e) => setBookingDate(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-hidden"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-none"
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
@@ -331,7 +345,7 @@ function BookingsContent() {
                 <select
                   value={bookingTime}
                   onChange={(e) => setBookingTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-hidden"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border text-xs outline-none"
                   style={{
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
@@ -359,7 +373,7 @@ function BookingsContent() {
                 placeholder={isEn ? 'Full Name' : 'الاسم الكريم'}
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="min-h-[44px] px-4 py-3 rounded-xl border text-xs outline-hidden"
+                className="min-h-[44px] px-4 py-3 rounded-xl border text-xs outline-none"
                 style={{
                   backgroundColor: palette.surface,
                   borderColor: palette.border,
@@ -372,7 +386,7 @@ function BookingsContent() {
                 placeholder={isEn ? 'Phone / WhatsApp Number' : 'رقم الهاتف أو الواتساب للتأكيد'}
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                className="min-h-[44px] px-4 py-3 rounded-xl border text-xs outline-hidden"
+                className="min-h-[44px] px-4 py-3 rounded-xl border text-xs outline-none"
                 style={{
                   backgroundColor: palette.surface,
                   borderColor: palette.border,
@@ -389,7 +403,7 @@ function BookingsContent() {
               }
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border text-xs outline-hidden resize-none"
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border text-xs outline-none resize-none"
               style={{
                 backgroundColor: palette.surface,
                 borderColor: palette.border,
@@ -397,6 +411,15 @@ function BookingsContent() {
               }}
             />
           </div>
+
+          {bookingError && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs font-sans font-semibold"
+            >
+              {bookingError}
+            </div>
+          )}
 
           {/* Submit Button */}
           <button

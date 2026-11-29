@@ -115,6 +115,7 @@ export function MobileAppViews({ sections, renderers }: MobileAppViewsProps) {
 
           <Link
             href="/bookings"
+            prefetch={false}
             className={`min-h-[44px] px-3.5 ${radiusBtn} flex items-center gap-2 shrink-0 border text-xs font-sans font-semibold transition active:scale-[0.98]`}
             style={{
               backgroundColor: surfaceColor,
@@ -171,6 +172,7 @@ export function MobileAppViews({ sections, renderers }: MobileAppViewsProps) {
               >
                 <Link
                   href={`/product/${product.id}`}
+                  prefetch={false}
                   className={`block h-[88px] w-full ${radiusBtn} overflow-hidden relative bg-gradient-to-b from-[#EDE7DD] to-[#D8D0C3]`}
                 >
                   <SmartImage
@@ -186,7 +188,7 @@ export function MobileAppViews({ sections, renderers }: MobileAppViewsProps) {
                   <span className="text-xs font-sans font-medium block truncate" style={{ color: accentColor }}>
                     {product.brand}
                   </span>
-                  <Link href={`/product/${product.id}`} className="min-h-[40px] flex items-center">
+                  <Link href={`/product/${product.id}`} prefetch={false} className="min-h-[40px] flex items-center">
                     <h3 data-product-title className="text-xs font-serif font-bold line-clamp-1 leading-snug" style={{ color: textColor }}>
                       {arTitle}
                     </h3>
@@ -201,7 +203,7 @@ export function MobileAppViews({ sections, renderers }: MobileAppViewsProps) {
                 <button
                   type="button"
                   onClick={() => cart.add(product)}
-                  className={`w-full mt-1 min-h-[44px] h-[44px] ${radiusBtn} font-sans font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-xs active:scale-[0.98]`}
+                  className={`w-full mt-1 min-h-[44px] h-[44px] ${radiusBtn} font-sans font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98]`}
                   style={{
                     backgroundColor: accentColor,
                     color: isLight ? '#FFFFFF' : '#070709',
@@ -223,7 +225,7 @@ export function MobileAppViews({ sections, renderers }: MobileAppViewsProps) {
       {/* 3. SBDMA Certified Regulatory Banner */}
       <div className="px-3 pt-1">
         <div
-          className={`p-3.5 ${radiusCard} border flex items-center gap-3 shadow-xs`}
+          className={`p-3.5 ${radiusCard} border flex items-center gap-3 shadow-sm`}
           style={{
             backgroundColor: isLight ? '#00000004' : '#FFFFFF04',
             borderColor,

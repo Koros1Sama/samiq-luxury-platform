@@ -733,7 +733,13 @@ async function main() {
     await browser.close();
     if (serverProcess) {
       console.log('[QA] Shutting down spawned server process...');
-      serverProcess.kill();
+      if (process.platform === 'win32' && serverProcess.pid) {
+        try {
+          execSync(`taskkill /PID ${serverProcess.pid} /T /F`, { stdio: 'ignore' });
+        } catch {}
+      } else {
+        serverProcess.kill();
+      }
     }
   }
 

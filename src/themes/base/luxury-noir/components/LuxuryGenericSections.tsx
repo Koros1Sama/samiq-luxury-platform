@@ -15,7 +15,7 @@ export function LuxuryFeatureStrip(_props: Partial<SectionComponentProps>) {
   return (
     <section className="w-full py-8 bg-[#070709] border-t border-white/[0.08]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-s divide-white/[0.08] rounded-2xl bg-[#0D0D12] border border-white/[0.08]">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.08] rounded-2xl bg-[#0D0D12] border border-white/[0.08]">
           {items.map((item, idx) => (
             <div key={idx} className="p-5 flex items-start gap-3 text-start">
               <div className="w-10 h-10 rounded-xl bg-gold/10 border border-gold/25 flex items-center justify-center text-gold shrink-0">

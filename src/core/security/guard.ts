@@ -10,11 +10,140 @@
  * 6. Numeric and price bounds validation (prevents negative values, NaN, overflows).
  */
 
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 
 export const ADMIN_COOKIE_NAME = 'samiq_admin_session';
-export const ADMIN_SESSION_TOKEN = 'authenticated_miftah_2026';
-export const VALID_ADMIN_PASSCODES = new Set(['miftah2026', 'admin2026', 'samiq2026', 'owner2026', '1234']);
+export const CUSTOMER_COOKIE_NAME = 'samiq_customer_session';
+
+export type AdminRole = 'admin' | 'owner';
+
+const FALLBACK_SESSION_SECRET = 'samiq-hmac-session-secret-2026-set-env-in-prod';
+let warnedSessionFallback = false;
+
+function getSessionSecret(): string {
+  const configured = process.env.ADMIN_SESSION_SECRET || process.env.NEXTAUTH_SECRET;
+  if (configured) return configured;
+  if (process.env.STRICT_ENV_AUTH === '1') {
+    throw new Error('ADMIN_SESSION_SECRET must be configured when STRICT_ENV_AUTH=1');
+  }
+  if (process.env.NODE_ENV === 'production' && !warnedSessionFallback) {
+    warnedSessionFallback = true;
+    console.warn('[SAMIQ Security] ADMIN_SESSION_SECRET is not set; using fallback signing secret.');
+  }
+  return FALLBACK_SESSION_SECRET;
+}
+
+const DEFAULT_ADMIN_PASSCODES = ['miftah2026', 'admin2026'];
+const DEFAULT_OWNER_PASSCODES = ['samiq2026', 'owner2026'];
+
+export function timingSafeMatch(candidate: string, expected: string): boolean {
+  const a = Buffer.from(candidate, 'utf-8');
+  const b = Buffer.from(expected, 'utf-8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Verifies an admin or platform-owner passcode using constant-time comparison.
+ * When OWNER_PASSCODE or ADMIN_PASSCODE env vars are configured, default passcodes
+ * for that role are NOT accepted.
+ */
+export function verifyAdminPasscode(passcode: string): { valid: boolean; role?: AdminRole } {
+  const clean = passcode.trim();
+  if (!clean) return { valid: false };
+
+  const ownerCodes = process.env.OWNER_PASSCODE
+    ? [process.env.OWNER_PASSCODE]
+    : process.env.STRICT_ENV_AUTH === '1'
+      ? []
+      : DEFAULT_OWNER_PASSCODES;
+
+  for (const code of ownerCodes) {
+    if (timingSafeMatch(clean, code)) {
+      return { valid: true, role: 'owner' };
+    }
+  }
+
+  const adminCodes = process.env.ADMIN_PASSCODE
+    ? [process.env.ADMIN_PASSCODE]
+    : process.env.STRICT_ENV_AUTH === '1'
+      ? []
+      : DEFAULT_ADMIN_PASSCODES;
+
+  for (const code of adminCodes) {
+    if (timingSafeMatch(clean, code)) {
+      return { valid: true, role: 'admin' };
+    }
+  }
+
+  return { valid: false };
+}
+
+interface SignedSessionPayload {
+  typ: 'admin' | 'customer';
+  sub: string;
+  role?: AdminRole;
+  exp: number;
+}
+
+function signSessionPayload(payload: SignedSessionPayload): string {
+  const secret = getSessionSecret();
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', secret)
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifySignedToken(token: string | undefined): SignedSessionPayload | null {
+  if (!token || !token.includes('.')) return null;
+  const [encoded, sig] = token.split('.');
+  if (!encoded || !sig) return null;
+
+  const secret = getSessionSecret();
+  const expectedSig = crypto
+    .createHmac('sha256', secret)
+    .update(encoded)
+    .digest('base64url');
+
+  if (!timingSafeMatch(sig, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8')) as SignedSessionPayload;
+    if (!parsed || typeof parsed.exp !== 'number' || parsed.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hashes a user password using Node's native scrypt + 16-byte random salt.
+ */
+export function hashPassword(plain: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+/**
+ * Verifies a password against either an scrypt hash or legacy plaintext value.
+ */
+export function verifyPassword(plain: string, stored?: string): { valid: boolean; needsRehash: boolean } {
+  if (!stored) return { valid: false, needsRehash: false };
+  if (stored.startsWith('scrypt$')) {
+    const parts = stored.split('$');
+    if (parts.length !== 3) return { valid: false, needsRehash: false };
+    const [, salt, storedHex] = parts;
+    const derivedHex = crypto.scryptSync(plain, salt, 64).toString('hex');
+    return { valid: timingSafeMatch(derivedHex, storedHex), needsRehash: false };
+  }
+  return { valid: timingSafeMatch(plain, stored), needsRehash: true };
+}
 
 // -----------------------------------------------------------------------------
 // 1. TEXT & INPUT SANITIZATION
@@ -207,11 +336,17 @@ if (typeof setInterval !== 'undefined') {
  * Checks if a given request key (e.g. IP + endpoint) has exceeded maxRequests in windowMs.
  * Returns true if request is ALLOWED, false if RATE LIMITED.
  */
+const MAX_RATE_LIMIT_BUCKETS = 10_000;
+
 export function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
   const now = Date.now();
   let bucket = rateLimitStore.get(key);
 
   if (!bucket) {
+    if (rateLimitStore.size >= MAX_RATE_LIMIT_BUCKETS) {
+      const oldestKey = rateLimitStore.keys().next().value;
+      if (oldestKey) rateLimitStore.delete(oldestKey);
+    }
     bucket = { timestamps: [] };
     rateLimitStore.set(key, bucket);
   }
@@ -228,21 +363,24 @@ export function checkRateLimit(key: string, maxRequests: number, windowMs: numbe
 }
 
 /**
- * Extracts a dependable client IP from request headers.
+ * Extracts a dependable client IP preferring edge-trusted headers over spoofable x-forwarded-for.
  */
 export function getClientIp(req: Request): string {
-  const xForwardedFor = req.headers.get('x-forwarded-for');
-  if (xForwardedFor) {
-    const ips = xForwardedFor.split(',');
-    return ips[0].trim();
+  const vercelIp = req.headers.get('x-vercel-forwarded-for');
+  if (vercelIp) {
+    return vercelIp.split(',')[0].trim();
+  }
+  const cfConnectingIp = req.headers.get('cf-connecting-ip');
+  if (cfConnectingIp) {
+    return cfConnectingIp.trim();
   }
   const xRealIp = req.headers.get('x-real-ip');
   if (xRealIp) {
     return xRealIp.trim();
   }
-  const cfConnectingIp = req.headers.get('cf-connecting-ip');
-  if (cfConnectingIp) {
-    return cfConnectingIp.trim();
+  const xForwardedFor = req.headers.get('x-forwarded-for');
+  if (xForwardedFor) {
+    return xForwardedFor.split(',')[0].trim();
   }
   return '127.0.0.1';
 }
@@ -316,67 +454,48 @@ export function sanitizeCustomerResponse<T extends Record<string, any>>(customer
 // -----------------------------------------------------------------------------
 
 /**
- * Verifies if incoming request carries valid admin authorization:
- * - Cookie `samiq_admin_session=authenticated_miftah_2026`
- * - Header `x-samiq-admin-token` matching valid passcodes
- * - Header `authorization: Bearer <token>` matching valid passcodes
- * - Reject cross-site state mutating attacks (CSRF prevention)
+ * Verifies if an incoming request carries a valid HMAC-signed HttpOnly admin session cookie
+ * or a server-configured API key Bearer token. Rejects cross-site mutations and never
+ * authorizes via Referer or client-writable indicator cookies.
  */
-export function verifyAdminAuth(req: Request): { authorized: boolean; reason?: string } {
-  // 1. Check HttpOnly cookie
-  const cookieHeader = req.headers.get('cookie') || '';
-  const cookies = parseCookies(cookieHeader);
-  const sessionCookie = cookies[ADMIN_COOKIE_NAME];
-
-  if (sessionCookie === ADMIN_SESSION_TOKEN) {
-    return { authorized: true };
-  }
-
-  // 2. Check x-samiq-admin-token header
-  const customHeader = req.headers.get('x-samiq-admin-token');
-  if (customHeader && (VALID_ADMIN_PASSCODES.has(customHeader.trim()) || customHeader.trim() === ADMIN_SESSION_TOKEN)) {
-    return { authorized: true };
-  }
-
-  // 3. Check Authorization: Bearer <token>
-  const authHeader = req.headers.get('authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.substring(7).trim();
-    if (token === ADMIN_SESSION_TOKEN || VALID_ADMIN_PASSCODES.has(token)) {
-      return { authorized: true };
-    }
-  }
-
-  // 4. Same-origin browser request from internal admin UI or platform studio
-  const origin = req.headers.get('origin');
-  const referer = req.headers.get('referer');
-  const host = req.headers.get('host');
+export function verifyAdminAuth(
+  req: Request,
+  options?: { requiredRole?: AdminRole }
+): { authorized: boolean; role?: AdminRole; reason?: string } {
   const secFetchSite = req.headers.get('sec-fetch-site');
-
-  // If explicit cross-site request, reject immediately (CSRF protection)
-  if (secFetchSite === 'cross-site') {
+  if (secFetchSite === 'cross-site' && req.method !== 'GET' && req.method !== 'HEAD') {
     return { authorized: false, reason: 'Cross-site mutation blocked' };
   }
 
-  // Allow same-origin requests from our own internal studios (/admin, /platform, /samiq)
-  if (host) {
-    const isSameHost = (urlStr: string | null) => {
-      if (!urlStr) return false;
-      try {
-        const u = new URL(urlStr);
-        return u.host === host;
-      } catch {
-        return false;
-      }
-    };
+  const requiredRole = options?.requiredRole || 'admin';
+  const hasSufficientRole = (role: AdminRole) =>
+    requiredRole === 'admin' ? role === 'admin' || role === 'owner' : role === 'owner';
 
-    if (isSameHost(origin) || isSameHost(referer)) {
-      if (
-        (referer && (referer.includes('/admin') || referer.includes('/platform') || referer.includes('/samiq'))) ||
-        cookies['samiq_admin_active'] === '1'
-      ) {
-        return { authorized: true };
+  // 1. Check HMAC-signed HttpOnly cookie
+  const cookieHeader = req.headers.get('cookie') || '';
+  const cookies = parseCookies(cookieHeader);
+  const parsedCookie = verifySignedToken(cookies[ADMIN_COOKIE_NAME]);
+  if (parsedCookie && parsedCookie.typ === 'admin' && parsedCookie.role) {
+    if (!hasSufficientRole(parsedCookie.role)) {
+      return { authorized: false, role: parsedCookie.role, reason: 'Owner privileges required' };
+    }
+    return { authorized: true, role: parsedCookie.role };
+  }
+
+  // 2. Check Authorization: Bearer <token> (server-side API key or signed token only)
+  const authHeader = req.headers.get('authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.substring(7).trim();
+    const envApiKey = process.env.ADMIN_API_KEY;
+    if (envApiKey && timingSafeMatch(token, envApiKey)) {
+      return { authorized: true, role: 'owner' };
+    }
+    const parsedBearer = verifySignedToken(token);
+    if (parsedBearer && parsedBearer.typ === 'admin' && parsedBearer.role) {
+      if (!hasSufficientRole(parsedBearer.role)) {
+        return { authorized: false, role: parsedBearer.role, reason: 'Owner privileges required' };
       }
+      return { authorized: true, role: parsedBearer.role };
     }
   }
 
@@ -384,27 +503,84 @@ export function verifyAdminAuth(req: Request): { authorized: boolean; reason?: s
 }
 
 /**
- * Sets the HttpOnly admin session cookie in the response.
+ * Sets an HMAC-signed HttpOnly admin session cookie in the response.
  */
-export function setAdminSessionCookie(response: NextResponse): void {
+export function setAdminSessionCookie(response: NextResponse, role: AdminRole = 'admin'): void {
+  const ttl = 86400 * 7; // 7 days
+  const token = signSessionPayload({
+    typ: 'admin',
+    sub: role,
+    role,
+    exp: Math.floor(Date.now() / 1000) + ttl,
+  });
+
   response.cookies.set({
     name: ADMIN_COOKIE_NAME,
-    value: ADMIN_SESSION_TOKEN,
+    value: token,
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: 86400 * 7, // 7 days
+    maxAge: ttl,
     secure: process.env.VERCEL === '1',
   });
 
-  // Client-readable indicator cookie for UI state sync
+  // UI indicator cookie ONLY — never trusted for backend authorization
   response.cookies.set({
     name: 'samiq_admin_active',
-    value: '1',
+    value: role,
     httpOnly: false,
     sameSite: 'lax',
     path: '/',
-    maxAge: 86400 * 7,
+    maxAge: ttl,
+  });
+}
+
+/**
+ * Verifies the customer's HMAC-signed HttpOnly session cookie.
+ */
+export function verifyCustomerSession(req: Request): { authenticated: boolean; customerId?: string } {
+  const cookieHeader = req.headers.get('cookie') || '';
+  const cookies = parseCookies(cookieHeader);
+  const parsed = verifySignedToken(cookies[CUSTOMER_COOKIE_NAME]);
+  if (parsed && parsed.typ === 'customer' && parsed.sub) {
+    return { authenticated: true, customerId: parsed.sub };
+  }
+  return { authenticated: false };
+}
+
+/**
+ * Sets an HMAC-signed HttpOnly session cookie for a logged-in customer.
+ */
+export function setCustomerSessionCookie(response: NextResponse, customerId: string): void {
+  const ttl = 86400 * 30; // 30 days
+  const token = signSessionPayload({
+    typ: 'customer',
+    sub: customerId,
+    exp: Math.floor(Date.now() / 1000) + ttl,
+  });
+
+  response.cookies.set({
+    name: CUSTOMER_COOKIE_NAME,
+    value: token,
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: ttl,
+    secure: process.env.VERCEL === '1',
+  });
+}
+
+/**
+ * Clears the customer session cookie.
+ */
+export function clearCustomerSessionCookie(response: NextResponse): void {
+  response.cookies.set({
+    name: CUSTOMER_COOKIE_NAME,
+    value: '',
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
   });
 }
 

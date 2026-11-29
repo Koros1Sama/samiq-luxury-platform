@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getPublishedProducts } from '@/core/db/store';
+import { getPublishedProducts, hydrateDbFromSupabase } from '@/core/db/store';
 import { toPublicProducts } from '@/core/store/productApiHandlers';
 import {
   checkRateLimit,
@@ -8,6 +8,7 @@ import {
 } from '@/core/security/guard';
 
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const ip = getClientIp(req);
   if (!checkRateLimit(`search:${ip}`, 60, 60_000)) {
     return NextResponse.json(

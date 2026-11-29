@@ -1,21 +1,33 @@
 import { NextResponse } from 'next/server';
 import {
-  getAllBookings,
-  createBooking,
-  updateBookingStatus,
-  deleteBooking,
-  getAllBranches,
   BookingRecord,
+  createBooking,
+  deleteBooking,
+  flushDbToSupabase,
+  getAllBookings,
+  getAllBranches,
+  getDb,
+  hydrateDbFromSupabase,
+  updateBookingStatus,
 } from '@/core/db/store';
 import {
-  verifyAdminAuth,
   checkRateLimit,
   getClientIp,
-  sanitizeText,
   sanitizeObjectDeep,
+  sanitizeText,
+  verifyAdminAuth,
+  verifyCustomerSession,
 } from '@/core/security/guard';
 
+const ALLOWED_SERVICE_TYPES = new Set<BookingRecord['serviceType']>([
+  'skin_consultation',
+  'routine_design',
+  'makeup_match',
+  'authenticity_check',
+]);
+
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const { searchParams } = new URL(req.url);
   const phone = sanitizeText(searchParams.get('phone') || '', 50);
   const auth = verifyAdminAuth(req);
@@ -26,23 +38,32 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, bookings: allBookings, branches, isAdmin: true });
   }
 
+  // Require matching authenticated customer session before returning any booking PII
   if (phone) {
-    const cleanDigits = phone.replace(/\D/g, '');
-    if (cleanDigits.length >= 7) {
+    const customerSession = verifyCustomerSession(req);
+    if (!customerSession.authenticated || !customerSession.customerId) {
+      return NextResponse.json(
+        { success: false, bookings: [], branches, message: 'يرجى تسجيل الدخول لعرض حجوزاتك' },
+        { status: 401 }
+      );
+    }
+    const cust = getDb().customers.find((c) => c.id === customerSession.customerId);
+    const allowedDigits = (cust?.phone || '').replace(/\D/g, '');
+    if (allowedDigits.length >= 7) {
       const customerBookings = allBookings.filter((b) => {
         const bDigits = (b.customerPhone || '').replace(/\D/g, '');
-        return b.customerPhone === phone || (bDigits && bDigits.endsWith(cleanDigits.slice(-7)));
+        return bDigits && bDigits.endsWith(allowedDigits.slice(-7));
       });
       return NextResponse.json({ success: true, bookings: customerBookings, branches, isAdmin: false });
     }
   }
 
-  // Public visitors only receive active branches list, not private patient bookings
   return NextResponse.json({ success: true, bookings: [], branches, isAdmin: false });
 }
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const ip = getClientIp(req);
     if (!checkRateLimit(`bookings_post:${ip}`, 15, 300_000)) {
       return NextResponse.json(
@@ -51,18 +72,20 @@ export async function POST(req: Request) {
       );
     }
 
+    const auth = verifyAdminAuth(req);
     const raw = await req.json();
     const body = sanitizeObjectDeep(raw);
 
     const customerName = sanitizeText(body.customerName, 100);
     const customerPhone = sanitizeText(body.customerPhone, 30);
-    const serviceType = sanitizeText(body.serviceType, 50) as BookingRecord['serviceType'];
+    const rawService = sanitizeText(body.serviceType, 50) as BookingRecord['serviceType'];
+    const serviceType = ALLOWED_SERVICE_TYPES.has(rawService) ? rawService : 'skin_consultation';
     const branchId = sanitizeText(body.branchId || 'branch-sanaa', 50);
     const bookingDate = sanitizeText(body.bookingDate, 30);
     const bookingTime = sanitizeText(body.bookingTime || '04:00 PM', 30);
     const notes = sanitizeText(body.notes, 500);
 
-    if (!customerName || !customerPhone || !bookingDate || !serviceType) {
+    if (!customerName || !customerPhone || !bookingDate) {
       return NextResponse.json(
         { success: false, message: 'يرجى استكمال بيانات الحجز كاملة' },
         { status: 400 }
@@ -78,16 +101,19 @@ export async function POST(req: Request) {
       bookingDate,
       bookingTime,
       notes: notes || undefined,
+      status: auth.authorized ? 'confirmed' : 'pending',
     });
 
+    await flushDbToSupabase();
     return NextResponse.json({ success: true, booking });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ success: false, message: 'فشل إتمام الحجز' }, { status: 500 });
   }
 }
 
 export async function PUT(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -110,23 +136,19 @@ export async function PUT(req: Request) {
 
     const updated = updateBookingStatus(id, status);
     if (!updated) {
-      return NextResponse.json(
-        { success: false, message: 'الحجز غير موجود' },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, message: 'الحجز غير موجود' }, { status: 404 });
     }
 
+    await flushDbToSupabase();
     return NextResponse.json({ success: true, booking: updated });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'فشل تعديل حالة الحجز' },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ success: false, message: 'فشل تحديث الحجز' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -138,18 +160,13 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = sanitizeText(searchParams.get('id') || '', 100);
     if (!id) {
-      return NextResponse.json(
-        { success: false, message: 'معرف الحجز مطلوب' },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, message: 'معرف الحجز مطلوب' }, { status: 400 });
     }
 
     const deleted = deleteBooking(id);
+    if (deleted) await flushDbToSupabase();
     return NextResponse.json({ success: deleted });
-  } catch (error) {
-    return NextResponse.json(
-      { success: false, message: 'فشل حذف الحجز' },
-      { status: 500 }
-    );
+  } catch {
+    return NextResponse.json({ success: false, message: 'فشل حذف الحجز' }, { status: 500 });
   }
 }

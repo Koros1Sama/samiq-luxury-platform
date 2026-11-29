@@ -144,7 +144,7 @@ export function ClinicCta(_props: SectionComponentProps) {
         </p>
         <a
           href="#contact"
-          className="mt-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-white text-[#0F4C4A] hover:bg-[#CFE8E1] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors focus:outline-hidden focus:ring-2 focus:ring-white"
+          className="mt-2 min-h-[44px] px-6 py-2.5 rounded-xl bg-white text-[#0F4C4A] hover:bg-[#CFE8E1] text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors focus:outline-none focus:ring-2 focus:ring-white"
         >
           <span>تواصل مع أخصائي المختبر</span>
           <ArrowStartIcon size={16} />
@@ -184,7 +184,7 @@ export function ClinicTestimonials(_props: SectionComponentProps) {
           {reviews.map((rev, idx) => (
             <div
               key={idx}
-              className="p-5 rounded-xl bg-white border border-[#D4E5E0] shadow-xs text-start flex flex-col justify-between gap-3"
+              className="p-5 rounded-xl bg-white border border-[#D4E5E0] shadow-sm text-start flex flex-col justify-between gap-3"
             >
               <p className="text-sm text-[#2D3748] leading-[1.75]">
                 "{rev.text}"

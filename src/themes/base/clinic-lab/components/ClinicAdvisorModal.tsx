@@ -3,6 +3,7 @@
 import React from 'react';
 import { useAdvisorChat } from '@/core/storefront/useAdvisorChat';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 import { SmartImage } from '@/core/ui/SmartImage';
 import {
   StethoscopeIcon,
@@ -42,15 +43,14 @@ export function ClinicAdvisorModal({ isOpen, onClose }: ClinicAdvisorModalProps)
     sendMessage(pillText);
   };
 
-  const rawWhatsapp = (tenant.contact?.whatsapp || tenant.whatsapp || '775234989').replace(/[^0-9]/g, '');
-  const cleanWhatsapp = rawWhatsapp.startsWith('967') ? rawWhatsapp : `967${rawWhatsapp.replace(/^0+/, '')}`;
+  const cleanWhatsapp = formatWhatsAppDigits(tenant.contact?.whatsapp || tenant.whatsapp);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="المستشار السريري الذكي"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-sm"
     >
       {/* Backdrop */}
       <div
@@ -80,7 +80,7 @@ export function ClinicAdvisorModal({ isOpen, onClose }: ClinicAdvisorModalProps)
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-white border border-[#D4E5E0] text-[#4A5568] hover:text-[#0F4C4A] flex items-center justify-center transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-white border border-[#D4E5E0] text-[#4A5568] hover:text-[#0F4C4A] flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
             aria-label="إغلاق المستشار"
           >
             <CloseIcon size={20} />
@@ -128,7 +128,7 @@ export function ClinicAdvisorModal({ isOpen, onClose }: ClinicAdvisorModalProps)
                   {msg.recommendedProducts.map((prod) => (
                     <div
                       key={prod.id}
-                      className="bg-white p-2.5 rounded-xl border border-[#D4E5E0] flex items-center justify-between gap-2.5 shadow-xs"
+                      className="bg-white p-2.5 rounded-xl border border-[#D4E5E0] flex items-center justify-between gap-2.5 shadow-sm"
                     >
                       <div className="relative w-11 h-11 rounded-lg overflow-hidden border border-[#E2ECE9] shrink-0">
                         <SmartImage
@@ -177,7 +177,7 @@ export function ClinicAdvisorModal({ isOpen, onClose }: ClinicAdvisorModalProps)
                 هل تحتاجين فحصاً مخبرياً خاصاً؟
               </span>
               <a
-                href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent('مرحباً، أود استشارة صيدلي مفتاح الجمال بشأن فحص منتج')}`}
+                href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(`مرحباً، أود استشارة صيدلي ${tenant.name} بشأن فحص منتج`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[44px] px-3 py-2 rounded-lg bg-[#0F4C4A] text-white inline-flex items-center justify-center gap-1.5 text-xs font-bold hover:bg-[#0B3A38] transition-colors mt-1"
@@ -200,13 +200,13 @@ export function ClinicAdvisorModal({ isOpen, onClose }: ClinicAdvisorModalProps)
             onChange={(e) => setInputVal(e.target.value)}
             placeholder="اكتبي استشارتك أو اسم المستحضر..."
             disabled={isTyping}
-            className="flex-1 min-h-[44px] px-3.5 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A]"
+            className="flex-1 min-h-[44px] px-3.5 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F4C4A]"
           />
 
           <button
             type="submit"
             disabled={!inputVal.trim() || isTyping}
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0F4C4A] text-white hover:bg-[#0B3A38] disabled:opacity-50 flex items-center justify-center transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0F4C4A] text-white hover:bg-[#0B3A38] disabled:opacity-50 flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
             aria-label="إرسال الرسالة"
           >
             <SendIcon size={18} />

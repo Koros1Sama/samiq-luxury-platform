@@ -19,6 +19,8 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
   const { cart, currency, features } = useStorefront();
   const checkout = useCheckout();
   const [step, setStep] = useState<'items' | 'checkout' | 'success'>('items');
+  const [lastWhatsAppUrl, setLastWhatsAppUrl] = useState<string>('');
+  const [checkoutError, setCheckoutError] = useState<string>('');
 
   if (!cart.isOpen) return null;
 
@@ -29,24 +31,31 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
     { id: 'jeeb' as const, label: 'محفظة جيب / جوالي' },
   ];
 
-  const [lastWhatsAppUrl, setLastWhatsAppUrl] = useState<string>('');
-
   const handleWhatsAppCheckout = async () => {
-    const orderNumber = `CLN-${Date.now().toString().slice(-6)}`;
-    const url = checkout.buildWhatsAppOrderUrl(orderNumber);
-    setLastWhatsAppUrl(url);
-    await checkout.submitOrder({ redirectWhatsApp: true });
+    setCheckoutError('');
+    if (!checkout.customerPhone.trim()) {
+      setStep('checkout');
+      return;
+    }
+    const res = await checkout.submitOrder({ redirectWhatsApp: true });
+    if (res?.success && res.orderNumber) {
+      setLastWhatsAppUrl(checkout.buildWhatsAppOrderUrl(res.orderNumber));
+      setStep('success');
+    } else if (res?.error) {
+      setCheckoutError(res.error);
+      setStep('checkout');
+    }
   };
 
   const handleDirectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const orderNumber = `CLN-${Date.now().toString().slice(-6)}`;
-    const url = checkout.buildWhatsAppOrderUrl(orderNumber);
-    setLastWhatsAppUrl(url);
+    setCheckoutError('');
     const res = await checkout.submitOrder({ redirectWhatsApp: false });
-    if (res?.success) {
+    if (res?.success && res.orderNumber) {
+      setLastWhatsAppUrl(checkout.buildWhatsAppOrderUrl(res.orderNumber));
       setStep('success');
-      cart.clear();
+    } else if (res?.error) {
+      setCheckoutError(res.error);
     }
   };
 
@@ -59,7 +68,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
       role="dialog"
       aria-modal="true"
       aria-label="سلة المشتريات والطلب"
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity"
+      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity"
     >
       {/* Backdrop overlay dismiss */}
       <div
@@ -89,7 +98,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
           <button
             type="button"
             onClick={cart.close}
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-white border border-[#D4E5E0] text-[#4A5568] hover:text-[#0F4C4A] flex items-center justify-center transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-white border border-[#D4E5E0] text-[#4A5568] hover:text-[#0F4C4A] flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
             aria-label="إغلاق السلة"
           >
             <CloseIcon size={20} />
@@ -209,7 +218,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                     aria-label="منطقة التوصيل والشحن"
                     value={checkout.selectedZoneId}
                     onChange={(e) => checkout.setSelectedZoneId(e.target.value)}
-                    className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm font-semibold text-[#0F4C4A] focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+                    className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm font-semibold text-[#0F4C4A] focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
                   >
                     {checkout.shippingZones.map((z) => (
                       <option key={z.id} value={z.id}>
@@ -274,7 +283,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                   value={checkout.customerName}
                   onChange={(e) => checkout.setCustomerName(e.target.value)}
                   placeholder="مثال: د. سارة الأحمدي"
-                  className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A]"
+                  className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F4C4A]"
                 />
               </div>
 
@@ -288,7 +297,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                   value={checkout.customerPhone}
                   onChange={(e) => checkout.setCustomerPhone(e.target.value)}
                   placeholder="77XXXXXXX"
-                  className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A]"
+                  className="w-full min-h-[44px] px-3 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F4C4A]"
                 />
               </div>
 
@@ -302,7 +311,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                   value={checkout.customerAddress}
                   onChange={(e) => checkout.setCustomerAddress(e.target.value)}
                   placeholder="صنعاء - حدة - بجوار..."
-                  className="w-full p-2.5 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A]"
+                  className="w-full p-2.5 bg-[#F2F7F5] border border-[#D4E5E0] rounded-xl text-xs sm:text-sm text-[#0F4C4A] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0F4C4A]"
                 />
               </div>
 
@@ -384,6 +393,12 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                 <ShieldCheckIcon size={16} className="shrink-0" />
                 <span>الدفع بعد معاينة سلامة العبوة وختم الأصالة المعتمد</span>
               </div>
+
+              {checkoutError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                  {checkoutError}
+                </div>
+              )}
             </form>
           )}
         </div>
@@ -419,7 +434,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                 <button
                   type="button"
                   onClick={handleWhatsAppCheckout}
-                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
                 >
                   <WhatsAppIcon size={18} />
                   <span>طلب واتساب</span>
@@ -427,7 +442,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                 <button
                   type="button"
                   onClick={() => setStep('checkout')}
-                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-white border border-[#0F4C4A] text-[#0F4C4A] hover:bg-[#CFE8E1] text-xs sm:text-sm font-bold inline-flex items-center justify-center transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-white border border-[#0F4C4A] text-[#0F4C4A] hover:bg-[#CFE8E1] text-xs sm:text-sm font-bold inline-flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
                 >
                   <span>متابعة الطلب</span>
                 </button>
@@ -445,7 +460,7 @@ export function ClinicCartDrawer(_props?: Record<string, never>) {
                   type="submit"
                   form="checkout-form"
                   disabled={checkout.isSubmitting}
-                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
                 >
                   {checkout.isSubmitting ? (
                     <span>جارٍ الإرسال...</span>

@@ -28,7 +28,7 @@ export function ClinicHeader({ onOpenAdvisor, onOpenCart }: ClinicHeaderProps) {
         {/* Brand / Logo */}
         <a
           href="/"
-          className="flex items-center gap-2.5 min-h-[44px] min-w-[44px] text-[#0F4C4A] focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] rounded-lg"
+          className="flex items-center gap-2.5 min-h-[44px] min-w-[44px] text-[#0F4C4A] focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] rounded-lg"
           aria-label={tenant.name || 'مفتاح الجمال'}
         >
           <div className="w-9 h-9 rounded-lg bg-[#CFE8E1] text-[#0F4C4A] flex items-center justify-center shrink-0 border border-[#0F4C4A]/20">
@@ -66,7 +66,7 @@ export function ClinicHeader({ onOpenAdvisor, onOpenCart }: ClinicHeaderProps) {
             type="button"
             data-testid="advisor-btn"
             onClick={onOpenAdvisor}
-            className="hidden sm:inline-flex min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[#D4E5E0] bg-[#F2F7F5] text-[#0F4C4A] hover:bg-[#CFE8E1]/50 items-center gap-1.5 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
+            className="hidden sm:inline-flex min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[#D4E5E0] bg-[#F2F7F5] text-[#0F4C4A] hover:bg-[#CFE8E1]/50 items-center gap-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
             title={isEn ? 'Smart Consultation' : 'استشارة مخبرية ذكية'}
             aria-label={isEn ? 'Smart Consultation' : 'استشارة مخبرية ذكية'}
           >
@@ -77,7 +77,7 @@ export function ClinicHeader({ onOpenAdvisor, onOpenCart }: ClinicHeaderProps) {
           {/* Account & Medical Profile Link (hidden on narrow screens, available in mobile menu) */}
           <a
             href="/account"
-            className="hidden sm:inline-flex min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[#D4E5E0] bg-[#F2F7F5] text-[#0F4C4A] hover:bg-[#CFE8E1]/50 items-center justify-center gap-1.5 text-xs font-semibold focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
+            className="hidden sm:inline-flex min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-lg border border-[#D4E5E0] bg-[#F2F7F5] text-[#0F4C4A] hover:bg-[#CFE8E1]/50 items-center justify-center gap-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
             title={isEn ? 'My Profile' : 'حسابي والملف الطبي'}
             aria-label={isEn ? 'My Profile' : 'حسابي والملف الطبي'}
           >
@@ -92,7 +92,7 @@ export function ClinicHeader({ onOpenAdvisor, onOpenCart }: ClinicHeaderProps) {
             type="button"
             data-testid="cart-btn"
             onClick={() => (onOpenCart ? onOpenCart() : cart.open())}
-            className="relative min-w-[40px] min-h-[40px] rounded-lg bg-[#0F4C4A] text-white hover:bg-[#0B3A38] hidden md:inline-flex items-center justify-center p-2 focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
+            className="relative min-w-[40px] min-h-[40px] rounded-lg bg-[#0F4C4A] text-white hover:bg-[#0B3A38] hidden md:inline-flex items-center justify-center p-2 focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] transition-colors"
             title="سلة المشتريات"
             aria-label={`سلة المشتريات: ${cart.count} منتجات`}
           >
@@ -182,7 +182,7 @@ export function ClinicHeader({ onOpenAdvisor, onOpenCart }: ClinicHeaderProps) {
               value={search.query}
               onChange={(e) => search.setQuery(e.target.value)}
               placeholder="ابحث بالاسم، التركيبة، أو المادة الفعالة..."
-              className="w-full h-10 ps-10 pe-10 bg-[#F2F7F5] border border-[#D4E5E0] rounded-lg text-sm text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:border-[#0F4C4A] focus:outline-hidden focus:ring-1 focus:ring-[#0F4C4A] transition-all"
+              className="w-full h-10 ps-10 pe-10 bg-[#F2F7F5] border border-[#D4E5E0] rounded-lg text-sm text-[#0F4C4A] placeholder:text-[#64748B] focus:bg-white focus:border-[#0F4C4A] focus:outline-none focus:ring-1 focus:ring-[#0F4C4A] transition-all"
               aria-label="البحث عن منتج أو مادة طبية"
             />
             {search.query && (

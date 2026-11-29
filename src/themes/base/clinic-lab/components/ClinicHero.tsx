@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { ShieldCheckIcon, FlaskIcon } from './ClinicIcons';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
@@ -35,7 +36,7 @@ export function ClinicHero({ onExploreClick }: ClinicHeroProps) {
       className="w-full bg-white border-b border-[#E2ECE9] overflow-x-clip"
     >
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-1.5 sm:py-8 lg:py-10">
-        <div className="grid grid-cols-12 gap-2.5 sm:gap-6 lg:gap-10 items-center bg-[#F6FAF9] border border-[#D4E5E0] rounded-2xl p-2 sm:p-6 lg:p-8 shadow-xs">
+        <div className="grid grid-cols-12 gap-2.5 sm:gap-6 lg:gap-10 items-center bg-[#F6FAF9] border border-[#D4E5E0] rounded-2xl p-2 sm:p-6 lg:p-8 shadow-sm">
           {/* Clinical Dossier Typography & Specs */}
           <div className="col-span-8 md:col-span-7 space-y-1 sm:space-y-4 text-start">
             <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#CFE8E1] text-xs font-bold text-[#0F4C4A]">
@@ -50,13 +51,14 @@ export function ClinicHero({ onExploreClick }: ClinicHeroProps) {
             <h1 className="text-sm sm:text-3xl lg:text-[38px] font-bold text-[#0F4C4A] leading-[1.38] sm:leading-[1.35] line-clamp-2 sm:line-clamp-none">
               {isEn
                 ? 'Active Vitamin C10 & Derm-Grade Clinical Protocols'
-                : 'بروتوكول فيتامين سي النقي والمستحضرات السريرية'}
+                : tenant.heroTitle || 'بروتوكول فيتامين سي النقي والمستحضرات السريرية'}
             </h1>
 
             <p className="hidden md:block text-sm lg:text-base text-[#3F5352] leading-[1.8] max-w-2xl">
               {isEn
                 ? 'Prescribed dermatological formulations screened batch-by-batch against counterfeit risks and thermal oxidation prior to cold-chain dispatch.'
-                : 'تركيبات جلدية علاجية مفحوصة تشغيلة بتشغيلة ضد مخاطر التقليد والأكسدة الحرارية، مع توازن حموضة سريري وتوثيق رسمي على كل عبوة.'}
+                : tenant.heroSubtitle ||
+                  'تركيبات جلدية علاجية مفحوصة تشغيلة بتشغيلة ضد مخاطر التقليد والأكسدة الحرارية، مع توازن حموضة سريري وتوثيق رسمي على كل عبوة.'}
             </p>
 
             {/* Swiss Protocol Metrics Ledger (Desktop / Tablet) */}
@@ -86,24 +88,25 @@ export function ClinicHero({ onExploreClick }: ClinicHeroProps) {
               <button
                 type="button"
                 onClick={scrollToCatalog}
-                className="min-h-[44px] px-4 sm:px-6 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-xs"
+                className="min-h-[44px] px-4 sm:px-6 rounded-xl bg-[#0F4C4A] hover:bg-[#0B3A38] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors shadow-sm"
               >
                 <FlaskIcon size={16} />
                 <span>{isEn ? 'Browse Prescriptions' : 'استعراض المستحضرات'}</span>
               </button>
 
-              <a
+              <Link
                 href="/authenticity-hub"
+                prefetch={false}
                 className="hidden sm:inline-flex min-h-[44px] px-4 rounded-xl bg-white hover:bg-[#EDF5F3] border border-[#C6DCD7] text-[#0F4C4A] text-xs sm:text-sm font-bold items-center transition-colors"
               >
                 {isEn ? 'Verify Formulation' : 'فحص التشغيلة والأصالة'}
-              </a>
+              </Link>
             </div>
           </div>
 
           {/* Single Responsive Specimen Plate */}
           <div className="col-span-4 md:col-span-5">
-            <div className="p-1 sm:p-2 rounded-xl sm:rounded-2xl bg-white border border-[#D4E5E0] shadow-xs">
+            <div className="p-1 sm:p-2 rounded-xl sm:rounded-2xl bg-white border border-[#D4E5E0] shadow-sm">
               <div className="relative w-full h-[76px] sm:h-auto sm:aspect-[4/3] md:min-h-[320px] lg:min-h-[360px] rounded-lg sm:rounded-xl overflow-hidden bg-[#EAF3F1]">
                 <SmartImage
                   src={heroImageSrc}

@@ -1,7 +1,8 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { resolveTenant } from '@/core/tenant/resolver';
-import { getDb } from '@/core/db/store';
+import { CLIENT_INDUSTRY_PRESETS, IndustryPresetPackage } from '@/core/tenant/presets';
+import { getDb, hydrateDbFromSupabase } from '@/core/db/store';
 import { StorefrontProvider } from '@/core/storefront/StorefrontProvider';
 import { DemoSimulatorGate } from '@/core/storefront/DemoSimulatorGate';
 import { ThemeHost } from '@/themes/ThemeHost';
@@ -10,6 +11,26 @@ import { buildFeatureFlagsFromList, resolveEffectiveFeatures } from '@/core/feat
 import { TenantBrandInfo, ThemeId, resolveThemeId } from '@/themes/contract';
 
 export const revalidate = 0; // Dynamic real-time persistence
+
+function resolveAlternatePreset(
+  tenantSlug?: string,
+  industryAr?: string
+): IndustryPresetPackage | null {
+  const hay = `${tenantSlug || ''} ${industryAr || ''}`.toLowerCase();
+  if (hay.includes('oud') || hay.includes('عود') || hay.includes('عطور') || hay.includes('perfume')) {
+    return CLIENT_INDUSTRY_PRESETS.royal_oud;
+  }
+  if (hay.includes('clinic') || hay.includes('derma') || hay.includes('عياد') || hay.includes('صيدل') || hay.includes('طب')) {
+    return CLIENT_INDUSTRY_PRESETS.derma_clinic;
+  }
+  if (hay.includes('jewel') || hay.includes('مجوهرات') || hay.includes('ذهب') || hay.includes('ساعات')) {
+    return CLIENT_INDUSTRY_PRESETS.luxury_jewelry;
+  }
+  if (hay.includes('coffee') || hay.includes('cafe') || hay.includes('restaurant') || hay.includes('قهو') || hay.includes('مطعم') || hay.includes('سرايا')) {
+    return CLIENT_INDUSTRY_PRESETS.specialty_coffee;
+  }
+  return CLIENT_INDUSTRY_PRESETS.royal_oud;
+}
 
 interface PageProps {
   searchParams: Promise<{
@@ -20,6 +41,7 @@ interface PageProps {
 }
 
 export default async function StorefrontHomePage(props: PageProps) {
+  await hydrateDbFromSupabase();
   const searchParams = await props.searchParams;
   const isDevOrDemo =
     process.env.NODE_ENV !== 'production' ||
@@ -36,6 +58,9 @@ export default async function StorefrontHomePage(props: PageProps) {
   const isAlternateTenant = Boolean(
     tenantSlug && tenantSlug !== 'miftah' && !tenantSlug.startsWith('miftah-')
   );
+  const alternatePreset = isAlternateTenant
+    ? resolveAlternatePreset(tenantSlug, matchedProject?.industryAr)
+    : null;
 
   // 2. Select theme: explicit ?theme= always wins; otherwise alternate projects use their own themeId
   const cookieStore = await cookies();
@@ -52,6 +77,13 @@ export default async function StorefrontHomePage(props: PageProps) {
   const tenantData: TenantBrandInfo = isAlternateTenant
     ? {
         ...tenantContext.tenant,
+        ...(alternatePreset
+          ? {
+              heroTitle: alternatePreset.heroTitle,
+              heroSubtitle: alternatePreset.heroSubtitle,
+              announcementText: alternatePreset.announcementText,
+            }
+          : {}),
         ...(matchedProject
           ? {
               id: matchedProject.id,
@@ -94,14 +126,16 @@ export default async function StorefrontHomePage(props: PageProps) {
       )
     : db.features;
 
-  const rawProducts = db.products;
+  const rawProducts =
+    isAlternateTenant && alternatePreset ? alternatePreset.products : db.products;
   const products = rawProducts.filter(
     (p) =>
       p.visibilityStatus !== 'warehouse_only' &&
       p.visibilityStatus !== 'archived' &&
       p.isPublished !== false
   );
-  const categories = db.categories;
+  const categories =
+    isAlternateTenant && alternatePreset ? alternatePreset.categories : db.categories;
 
   const showDemoPanel = searchParams.demo === 'panel';
 

@@ -1,7 +1,10 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { MOCK_STOREFRONT_DATA } from '../store/mockData';
 import { convertCurrency } from '../currency/formatter';
+import { hashPassword } from '../security/guard';
+import { loadStateFromSupabase, persistStateToSupabase } from './supabaseSync';
 import { CLIENT_INDUSTRY_PRESETS } from '@/core/tenant/presets';
 import { ProductCardData, ThemeCurrencyCode, TenantBrandInfo, PlatformMeta, CategoryItem } from '@/themes/contract';
 import { AuthenticityComparisonData } from '@/modules/blocks/types';
@@ -49,6 +52,9 @@ export interface CouponRecord {
   isActive: boolean;
   expiresAt?: string;
   usageCount: number;
+  maxUses?: number;
+  ownerCustomerId?: string;
+  isPrivate?: boolean;
 }
 
 export interface ShippingZoneRecord {
@@ -201,6 +207,14 @@ export interface SamiqProjectRecord {
   adminUrl: string;
 }
 
+export interface AuditLogRecord {
+  id: string;
+  action: string;
+  actor: string;
+  details: string;
+  createdAt: string;
+}
+
 export interface SamiqDatabaseSchema {
   tenant: TenantConfig;
   features: typeof MOCK_STOREFRONT_DATA.features;
@@ -223,6 +237,7 @@ export interface SamiqDatabaseSchema {
   platformMeta?: PlatformMeta;
   projects?: SamiqProjectRecord[];
   pricingConfig?: PlatformPricingConfig;
+  auditLogs?: AuditLogRecord[];
 }
 
 export type ChannelType = 'web' | 'whatsapp' | 'telegram';
@@ -441,6 +456,7 @@ function createDefaultSeed(): SamiqDatabaseSchema {
         fullName: 'ريم المحمودي',
         phone: '967775001122',
         email: 'reem@example.com',
+        passwordHash: hashPassword('123456'),
         city: 'صنعاء',
         defaultAddress: 'حدة - الحي الدبلوماسي',
         loyaltyPoints: 350,
@@ -797,10 +813,50 @@ export function getDb(): SamiqDatabaseSchema {
   }
 }
 
+const HYDRATION_TTL_MS = 5000;
+let lastHydratedAt = 0;
+let inFlightHydration: Promise<SamiqDatabaseSchema> | null = null;
+
 /**
- * Writes data synchronously to disk for real-time persistence
+ * Hydrates local/tmp JSON cache from Supabase with a 5s TTL and single-flight
+ * deduplication so warm serverless instances pick up cross-lambda mutations.
  */
-export function saveDb(data: SamiqDatabaseSchema): void {
+export async function hydrateDbFromSupabase(force = false): Promise<SamiqDatabaseSchema> {
+  const now = Date.now();
+  if (!force && lastHydratedAt > 0 && now - lastHydratedAt < HYDRATION_TTL_MS) {
+    return getDb();
+  }
+  if (inFlightHydration) {
+    return inFlightHydration;
+  }
+
+  inFlightHydration = (async () => {
+    try {
+      const remote = await loadStateFromSupabase<SamiqDatabaseSchema>();
+      lastHydratedAt = Date.now();
+      if (remote && remote.tenant && Array.isArray(remote.products)) {
+        writeDbFileOnly(remote);
+        return remote;
+      }
+      return getDb();
+    } finally {
+      inFlightHydration = null;
+    }
+  })();
+
+  return inFlightHydration;
+}
+
+/**
+ * Flushes the current on-disk database snapshot durably to Supabase before returning a response.
+ */
+export async function flushDbToSupabase(): Promise<void> {
+  const current = getDb();
+  await persistStateToSupabase(current);
+  lastHydratedAt = Date.now();
+}
+
+function writeDbFileOnly(data: SamiqDatabaseSchema): void {
   try {
     const dbPath = getDatabaseFilePath();
     const dir = path.dirname(dbPath);
@@ -811,6 +867,22 @@ export function saveDb(data: SamiqDatabaseSchema): void {
   } catch (err) {
     console.error('Error writing samiq-db.json:', err);
   }
+}
+
+/**
+ * Writes data synchronously to disk and mirrors asynchronously to Supabase when configured.
+ */
+export function saveDb(data: SamiqDatabaseSchema): void {
+  writeDbFileOnly(data);
+  void persistStateToSupabase(data);
+}
+
+/**
+ * Durable async save awaiting Supabase persistence when configured.
+ */
+export async function saveDbAsync(data: SamiqDatabaseSchema): Promise<void> {
+  writeDbFileOnly(data);
+  await persistStateToSupabase(data);
 }
 
 // --------------------------------------------------------------------------
@@ -833,10 +905,17 @@ export function getPublishedProducts(): ProductCardData[] {
   );
 }
 
-export function getProductBySlugOrId(slugOrId: string): ProductCardData | undefined {
-  const db = getDb();
-  return db.products.find(
-    (p) => p.id === slugOrId || p.title.toLowerCase().includes(slugOrId.toLowerCase())
+export function getProductBySlugOrId(slugOrId: string, includeUnpublished = false): ProductCardData | undefined {
+  const list = includeUnpublished ? getAllProducts() : getPublishedProducts();
+  const normalized = slugOrId.trim().toLowerCase();
+  return (
+    list.find(
+      (p) =>
+        p.id === slugOrId ||
+        p.id.toLowerCase() === normalized ||
+        (p.slug && p.slug.toLowerCase() === normalized)
+    ) ||
+    list.find((p) => p.title.toLowerCase().includes(normalized))
   );
 }
 
@@ -871,13 +950,14 @@ export function getAllOrders(): OrderRecord[] {
 
 export function createOrder(order: Omit<OrderRecord, 'id' | 'orderNumber' | 'createdAt' | 'updatedAt'>): OrderRecord {
   const db = getDb();
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+  const randomSuffix = crypto.randomBytes(4).toString('hex').toUpperCase();
   const now = new Date().toISOString();
   const isConfirmed = order.status === 'confirmed';
+  const slugPrefix = (db.tenant?.id === '11111111-1111-1111-1111-111111111111' ? 'MIFTAH' : 'SAMIQ');
   const newOrder: OrderRecord = {
     ...order,
-    id: `ord-${Date.now()}`,
-    orderNumber: `MIFTAH-${randomSuffix}`,
+    id: `ord-${Date.now()}-${randomSuffix.slice(0, 4)}`,
+    orderNumber: `${slugPrefix}-${randomSuffix}`,
     paymentVerified: order.paymentVerified ?? false,
     stockDeducted: order.stockDeducted ?? isConfirmed,
     createdAt: now,
@@ -924,6 +1004,18 @@ export function updateOrderStatus(orderId: string, status: OrderRecord['status']
         }
       });
       order.stockDeducted = true;
+    }
+
+    // Automatically restore deducted inventory if an order is cancelled
+    if (status === 'cancelled' && prevStatus !== 'cancelled' && order.stockDeducted && Array.isArray(order.items)) {
+      order.items.forEach((item) => {
+        const prod = db.products.find((p) => p.id === item.productId);
+        if (prod && typeof prod.stockQuantity === 'number') {
+          prod.stockQuantity = prod.stockQuantity + (item.quantity || 1);
+          prod.inStock = prod.stockQuantity > 0;
+        }
+      });
+      order.stockDeducted = false;
     }
 
     saveDb(db);
@@ -1073,7 +1165,8 @@ export interface CouponValidationResult {
 export function validateCoupon(
   code: string,
   subtotalAmount: number,
-  currency?: ThemeCurrencyCode
+  currency?: ThemeCurrencyCode,
+  customerId?: string
 ): CouponValidationResult {
   const db = getDb();
   const activeCur: ThemeCurrencyCode = currency || db.tenant?.currency || 'YER';
@@ -1091,8 +1184,39 @@ export function validateCoupon(
     };
   }
 
+  if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
+    return {
+      isValid: false,
+      discountAmountYer: 0,
+      discountAmount: 0,
+      currency: activeCur,
+      message: 'انتهت صلاحية كود الخصم',
+    };
+  }
+
+  if (typeof coupon.maxUses === 'number' && coupon.usageCount >= coupon.maxUses) {
+    return {
+      isValid: false,
+      discountAmountYer: 0,
+      discountAmount: 0,
+      currency: activeCur,
+      message: 'تم استنفاد الحد الأقصى لاستخدام هذا الكوبون',
+    };
+  }
+
+  if (coupon.ownerCustomerId && coupon.ownerCustomerId !== customerId) {
+    return {
+      isValid: false,
+      discountAmountYer: 0,
+      discountAmount: 0,
+      currency: activeCur,
+      message: 'هذا الكوبون مخصص لحساب العميل صاحب نقاط الولاء فقط',
+    };
+  }
+
+  const rates = db.tenant?.exchangeRates;
   const minOrderInCur = coupon.minOrderAmountYer
-    ? convertCurrency(coupon.minOrderAmountYer, 'YER', activeCur)
+    ? convertCurrency(coupon.minOrderAmountYer, 'YER', activeCur, rates)
     : 0;
 
   if (minOrderInCur > 0 && subtotalAmount < minOrderInCur) {
@@ -1111,7 +1235,7 @@ export function validateCoupon(
       ((subtotalAmount * coupon.discountPercentage) / 100).toFixed(activeCur === 'USD' ? 2 : 0)
     );
   } else if (coupon.fixedDiscountYer) {
-    const fixedInCur = convertCurrency(coupon.fixedDiscountYer, 'YER', activeCur);
+    const fixedInCur = convertCurrency(coupon.fixedDiscountYer, 'YER', activeCur, rates);
     discount = Math.min(fixedInCur, subtotalAmount);
   }
 
@@ -1254,22 +1378,70 @@ export function verifyBatchCode(queryOrCode: string): {
     };
   }
 
-  // Fallback for general product search
-  const isQueryValid = clean.length >= 2;
+  // Also match against registered DB authenticity guides & catalog products/batch codes
+  const db = getDb();
+  const matchedGuide = Object.entries(db.authenticityGuides || {}).find(
+    ([key, g]) =>
+      key.toLowerCase() === lower ||
+      g.productId?.toLowerCase() === lower ||
+      g.productTitle?.toLowerCase().includes(lower)
+  )?.[1];
+
+  if (matchedGuide) {
+    return {
+      isVerified: true,
+      brand: matchedGuide.brand || 'مستحضر معتمد',
+      productName: matchedGuide.productTitle,
+      batchCode: matchedGuide.original?.batchCode || 'مصرح ومطابق للمعايير',
+      manufactureDate: 'سنة الإنتاج 2026',
+      shelfLife: '36 شهراً من تاريخ التصنيع',
+      statusNotes:
+        matchedGuide.original?.formulaNotes ||
+        'مستحضر مصرح ومطابق لمعايير الهيئة العليا للأدوية والمستلزمات الطبية.',
+      inspectionChecklist: (matchedGuide.checklist || []).map(
+        (c) => `${c.title}: ${c.originalFeature}`
+      ),
+    };
+  }
+
+  const matchedProduct = db.products.find(
+    (p) =>
+      p.isPublished !== false &&
+      ((p.batchCode && p.batchCode.toLowerCase() === lower) ||
+        p.id.toLowerCase() === lower ||
+        (clean.length >= 4 && p.title.toLowerCase().includes(lower)))
+  );
+
+  if (matchedProduct) {
+    return {
+      isVerified: true,
+      brand: matchedProduct.brand,
+      productName: matchedProduct.title,
+      batchCode: matchedProduct.batchCode || 'مصرح ومطابق للمعايير',
+      manufactureDate: 'سنة الإنتاج 2026',
+      shelfLife: '36 شهراً من تاريخ التصنيع',
+      statusNotes:
+        'مستحضر مسجل ضمن كتالوج المتجر المعتمد ومطابق لمعايير الهيئة العليا للأدوية والمستلزمات الطبية.',
+      inspectionChecklist: [
+        'التأكد من سلامة ختم الأصالة والباركود المعتمد على العبوة.',
+        'التحقق من نقاء القوام والرائحة وتطابق السعة مع بيانات الكتالوج.',
+      ],
+    };
+  }
+
+  // Strict fail-closed for unrecognized products/codes
   return {
-    isVerified: isQueryValid,
-    brand: isQueryValid ? 'مستحضر معتمد' : 'غير معروف',
-    productName: clean || 'مستحضر مصرح',
-    batchCode: isQueryValid ? 'مصرح ومطابق للمعايير' : 'غير مسجل',
-    manufactureDate: 'سنة الإنتاج 2026',
-    shelfLife: '36 شهراً من تاريخ التصنيع',
-    statusNotes: isQueryValid
-      ? 'مستحضرات مصرحة ومطابقة لمعايير الهيئة العليا للأدوية والمستلزمات الطبية. تأكدي من سلامة ختم الأصالة والباركود المعتمد عند الاستلام.'
-      : 'يرجى كتابة اسم المستحضر بوضوح لمطابقة علامات الأصلي وكشف المقلد.',
+    isVerified: false,
+    brand: 'غير مسجل',
+    productName: clean || 'مستحضر غير معروف',
+    batchCode: 'غير مطابق للسجلات المعتمدة',
+    manufactureDate: 'غير متوفر',
+    shelfLife: 'غير محدد',
+    statusNotes:
+      'الاسم أو الرمز المدخل غير مسجل ضمن قاعدة بيانات المستحضرات المعتمدة. يرجى التأكد من كتابة اسم المستحضر أو التواصل مع خبراء المتجر لفحص العبوة.',
     inspectionChecklist: [
-      'القوام واللون: قوام نقي طبيعي ورائحة معتدلة خالية من الروائح الكيميائية الحادة',
-      'جودة التغليف: عبوة محكمة الإغلاق ومصنوعة من مواد طبية عازلة للضوء والهواء',
-      'الختم والباركود: ختم الأصالة المعتمد وتطابق بيانات الملصق مع معايير الهيئة العليا للأدوية',
+      'افحص ختم الأصالة والباركود أسفل العبوة وقارنه بدليل الفحص المعتمد.',
+      'تجنب استخدام أي مستحضر مجهول المصدر أو ذي رائحة كيميائية نفاذة.',
     ],
   };
 }
@@ -1322,12 +1494,14 @@ export function deleteBooking(bookingId: string): boolean {
   return false;
 }
 
-export function createBooking(booking: Omit<BookingRecord, 'id' | 'createdAt' | 'status'>): BookingRecord {
+export function createBooking(
+  booking: Omit<BookingRecord, 'id' | 'createdAt' | 'status'> & { status?: BookingRecord['status'] }
+): BookingRecord {
   const db = getDb();
   const newBooking: BookingRecord = {
     ...booking,
     id: `book-${Date.now()}`,
-    status: 'confirmed',
+    status: booking.status || 'pending',
     createdAt: new Date().toISOString(),
   };
   db.bookings.unshift(newBooking);
@@ -1794,5 +1968,100 @@ export function deleteProject(id: string): boolean {
   }
   return false;
 }
+
+// 14. Order Tracking, Low-Stock Inspection, Omnichannel Upsert & Audit Logs
+export function getOrderByNumber(orderNumber: string): OrderRecord | undefined {
+  const db = getDb();
+  const normalized = orderNumber.trim().toUpperCase();
+  return db.orders.find((o) => o.orderNumber.toUpperCase() === normalized || o.id === orderNumber);
+}
+
+export function getLowStockProducts(productIds?: string[]): ProductCardData[] {
+  const db = getDb();
+  const idSet = productIds ? new Set(productIds) : null;
+  return db.products.filter((p) => {
+    if (idSet && !idSet.has(p.id)) return false;
+    const qty = typeof p.stockQuantity === 'number' ? p.stockQuantity : 10;
+    const threshold = typeof p.lowStockThreshold === 'number' ? p.lowStockThreshold : 5;
+    return qty <= threshold;
+  });
+}
+
+export function upsertOmnichannelMessage(params: {
+  channel: ChannelType;
+  customerIdentifier: string;
+  customerName: string;
+  sender: 'customer' | 'bot' | 'agent';
+  senderName: string;
+  text: string;
+}): OmnichannelConversation {
+  const db = getDb();
+  if (!db.conversations) db.conversations = [];
+
+  let conv = db.conversations.find(
+    (c) => c.channel === params.channel && c.customerIdentifier === params.customerIdentifier
+  );
+
+  const nowTime = new Date().toLocaleTimeString('ar-YE', { hour: '2-digit', minute: '2-digit' });
+  const newMsg: ChatMessage = {
+    id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    sender: params.sender,
+    senderName: params.senderName,
+    text: params.text,
+    timestamp: nowTime,
+  };
+
+  if (!conv) {
+    conv = {
+      id: `conv-${params.channel}-${Date.now()}`,
+      channel: params.channel,
+      customerName: params.customerName,
+      customerIdentifier: params.customerIdentifier,
+      lastMessage: params.text,
+      lastMessageTime: 'الآن',
+      unreadCount: params.sender === 'customer' ? 1 : 0,
+      isBotActive: true,
+      status: 'active',
+      messages: [newMsg],
+    };
+    db.conversations.unshift(conv);
+  } else {
+    conv.messages.push(newMsg);
+    conv.lastMessage = params.text;
+    conv.lastMessageTime = 'الآن';
+    if (params.sender === 'customer') {
+      conv.unreadCount += 1;
+    } else {
+      conv.unreadCount = 0;
+    }
+  }
+
+  saveDb(db);
+  return conv;
+}
+
+export function appendAuditLog(action: string, actor: string, details: string): AuditLogRecord {
+  const db = getDb();
+  if (!db.auditLogs) db.auditLogs = [];
+  const entry: AuditLogRecord = {
+    id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    action,
+    actor,
+    details,
+    createdAt: new Date().toISOString(),
+  };
+  db.auditLogs.unshift(entry);
+  if (db.auditLogs.length > 200) {
+    db.auditLogs = db.auditLogs.slice(0, 200);
+  }
+  saveDb(db);
+  return entry;
+}
+
+export function getAuditLogs(): AuditLogRecord[] {
+  const db = getDb();
+  return db.auditLogs || [];
+}
+
 
 

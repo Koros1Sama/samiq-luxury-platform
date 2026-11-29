@@ -6,16 +6,13 @@ import { ThemeId } from './contract';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
 
 const LuxuryNoirTheme = dynamic(
-  () => import(/* webpackChunkName: "theme-luxury" */ './base/luxury-noir'),
-  { ssr: false }
+  () => import(/* webpackChunkName: "theme-luxury" */ './base/luxury-noir')
 );
 const IvoryJournalTheme = dynamic(
-  () => import(/* webpackChunkName: "theme-ivory" */ './base/ivory-journal'),
-  { ssr: false }
+  () => import(/* webpackChunkName: "theme-ivory" */ './base/ivory-journal')
 );
 const ClinicLabTheme = dynamic(
-  () => import(/* webpackChunkName: "theme-clinic" */ './base/clinic-lab'),
-  { ssr: false }
+  () => import(/* webpackChunkName: "theme-clinic" */ './base/clinic-lab')
 );
 
 export function ThemeHost({ themeId }: { themeId: ThemeId }) {
@@ -38,12 +35,10 @@ export function ThemeHost({ themeId }: { themeId: ThemeId }) {
     return () => window.removeEventListener('samiq_theme_changed', handleThemeChange);
   }, []);
 
-  const effectiveTheme = currentTheme;
-
-  if (effectiveTheme === 'ivory-journal') {
+  if (currentTheme === 'ivory-journal') {
     return <IvoryJournalTheme />;
   }
-  if (effectiveTheme === 'clinic-lab') {
+  if (currentTheme === 'clinic-lab') {
     return <ClinicLabTheme />;
   }
   return <LuxuryNoirTheme />;

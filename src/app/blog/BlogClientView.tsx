@@ -10,6 +10,7 @@ import { useStorefront } from '@/core/storefront/StorefrontProvider';
 import { formatCurrency } from '@/core/currency/formatter';
 import { isValidThemeId, ThemeId } from '@/themes/contract';
 import { resolveThemePalette } from '@/core/storefront/themePalette';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 
 interface LinkedProductMeta {
   productId: string;
@@ -281,7 +282,7 @@ export function BlogClientView({ initialPosts }: { initialPosts: BlogPostRecord[
                   ? 'Search by keyword, active ingredient, or concern...'
                   : 'ابحثي بعنوان المقال، المادة الفعالة (فيتامين سي، سيراميدات)، أو اسم الخبير...'
               }
-              className="w-full min-h-[44px] py-2 bg-transparent text-xs sm:text-sm font-sans outline-hidden border-none"
+              className="w-full min-h-[44px] py-2 bg-transparent text-xs sm:text-sm font-sans outline-none border-none"
               style={{
                 backgroundColor: 'transparent',
                 color: palette.textHex || palette.text,
@@ -310,7 +311,7 @@ export function BlogClientView({ initialPosts }: { initialPosts: BlogPostRecord[
                 type="button"
                 onClick={() => setSelectedCategory(cat.id as any)}
                 className={`min-h-[44px] px-4 rounded-full text-xs font-sans font-medium transition-all ${
-                  isSelected ? 'font-bold shadow-xs' : 'opacity-85 hover:opacity-100'
+                  isSelected ? 'font-bold shadow-sm' : 'opacity-85 hover:opacity-100'
                 }`}
                 style={{
                   backgroundColor: isSelected
@@ -682,8 +683,8 @@ export function BlogClientView({ initialPosts }: { initialPosts: BlogPostRecord[
                       {isEn ? 'View Product' : 'تفاصيل المستحضر'}
                     </Link>
                     <a
-                      href={`https://wa.me/967775234989?text=${encodeURIComponent(
-                        `مرحباً مفتاح الجمال، أود طلب المستحضر الأصلي المذكور في مقال المجلة:\n*${activeEnrichment.linkedProduct.titleAr}*\nالسعر: ${formatLinkedProductPrice(
+                      href={`https://wa.me/${formatWhatsAppDigits(sf.tenant.contact?.whatsapp || sf.tenant.whatsapp)}?text=${encodeURIComponent(
+                        `مرحباً ${sf.tenant.name}، أود طلب المستحضر الأصلي المذكور في مقال المجلة:\n*${activeEnrichment.linkedProduct.titleAr}*\nالسعر: ${formatLinkedProductPrice(
                           activeEnrichment.linkedProduct
                         )}`
                       )}`}

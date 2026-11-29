@@ -4,6 +4,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { formatCurrency, convertCurrency } from '@/core/currency/formatter';
+import { exportOrdersToCsv, exportProductsToCsv } from '@/core/store/csvExport';
+import { AdminLoginGate } from './_components/AdminLoginGate';
 import {
   VerifiedCheckIcon,
   CrossWarningIcon,
@@ -47,14 +49,11 @@ const STUDIO_PACKSHOTS = [
   { url: '/media/hero/hero-clinic.jpg', label: 'خلفية مختبر سريري' },
 ];
 
-const ADMIN_FETCH_HEADERS = {
+const ADMIN_FETCH_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json',
-  'x-samiq-admin-token': 'miftah2026',
 };
 
-const ADMIN_AUTH_HEADER = {
-  'x-samiq-admin-token': 'miftah2026',
-};
+const ADMIN_AUTH_HEADER: Record<string, string> = {};
 
 export default function MerchantAdminPage() {
   // Authentication State
@@ -328,31 +327,21 @@ export default function MerchantAdminPage() {
   };
 
   useEffect(() => {
-    const authSaved = localStorage.getItem('samiq_admin_auth');
-    const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-    const keyParam = urlParams?.get('key') || urlParams?.get('passcode');
-    if (authSaved === 'true' || keyParam === 'miftah2026' || keyParam === 'samiq2026') {
-      setIsAuthenticated(true);
-      localStorage.setItem('samiq_admin_auth', 'true');
-      fetch('/api/admin/auth', {
-        method: 'POST',
-        headers: ADMIN_FETCH_HEADERS,
-        body: JSON.stringify({ passcode: 'miftah2026' }),
-      }).catch(() => {});
-      fetchAllData();
-      return;
-    }
-    // Verify existing HttpOnly cookie session without sending hardcoded token header
-    fetch('/api/admin/auth')
+    // Strictly verify HttpOnly session cookie with server — never trust client localStorage or URL query
+    fetch('/api/admin/auth', { credentials: 'same-origin' })
       .then((res) => res.json())
       .then((data) => {
         if (data.authenticated) {
           setIsAuthenticated(true);
-          localStorage.setItem('samiq_admin_auth', 'true');
           fetchAllData();
+        } else {
+          setIsAuthenticated(false);
+          localStorage.removeItem('samiq_admin_auth');
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        setIsAuthenticated(false);
+      });
   }, []);
 
   const fetchAllData = async () => {
@@ -656,46 +645,38 @@ export default function MerchantAdminPage() {
       const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ passcode: cleanPass }),
       });
       const data = await res.json();
       if (data.success && data.authenticated) {
         setIsAuthenticated(true);
-        localStorage.setItem('samiq_admin_auth', 'true');
         setAuthError('');
         fetchAllData();
       } else {
-        setAuthError(data.message || 'رمز الدخول غير صحيح. يمكنك استخدام زر الدخول السريع أدناه للتجربة.');
+        setAuthError(data.message || 'رمز الدخول غير صحيح.');
       }
     } catch {
-      if (
-        cleanPass === 'miftah2026' ||
-        cleanPass === 'admin2026' ||
-        cleanPass === 'samiq2026' ||
-        cleanPass === '1234'
-      ) {
-        setIsAuthenticated(true);
-        localStorage.setItem('samiq_admin_auth', 'true');
-        setAuthError('');
-      } else {
-        setAuthError('رمز الدخول غير صحيح.');
-      }
+      setAuthError('تعذر الاتصال بخادم التحقق، يرجى المحاولة مجدداً.');
     }
   };
 
   const handleQuickDemoLogin = async () => {
-    setPasscode('miftah2026');
+    if (process.env.NODE_ENV === 'production') return;
     try {
-      await fetch('/api/admin/auth', {
+      const res = await fetch('/api/admin/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
         body: JSON.stringify({ passcode: 'miftah2026' }),
       });
+      const data = await res.json();
+      if (data.success && data.authenticated) {
+        setIsAuthenticated(true);
+        setAuthError('');
+        fetchAllData();
+      }
     } catch {}
-    setIsAuthenticated(true);
-    localStorage.setItem('samiq_admin_auth', 'true');
-    setAuthError('');
-    fetchAllData();
   };
 
   const handleLogout = async () => {
@@ -1750,52 +1731,14 @@ export default function MerchantAdminPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#070709] text-ivory flex items-center justify-center p-4 font-sans">
-        <div className="w-full max-w-md p-8 rounded-3xl bg-[#0E0E12] border border-[#C9A84C]/20 shadow-2xl space-y-6">
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl font-serif font-bold text-champagne">
-              بوابة التاجر وإدارة المتجر الملكي
-            </h1>
-            <p className="text-xs text-muted-lux font-sans">
-              سَامِق — نظام إدارة الموارد والكتالوج والمخزن الموحد
-            </p>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-xs text-gold font-bold block">رمز دخول الإدارة (Passcode):</label>
-              <input
-                type="password"
-                placeholder="أدخل رمز المرور..."
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-ivory text-sm focus:border-gold outline-none"
-              />
-            </div>
-
-            {authError && <p className="text-xs text-rose-400">{authError}</p>}
-
-            <button
-              type="submit"
-              className="w-full min-h-[44px] py-3 rounded-xl bg-gradient-to-r from-[#BF953F] via-[#FCF6BA] to-[#B38728] text-obsidian-dark font-sans font-bold text-sm shadow-[0_4px_20px_rgba(201,168,76,0.25)] hover:brightness-110 transition"
-            >
-              تسجيل الدخول للنظام
-            </button>
-          </form>
-
-          {isDemoMode && (
-            <div className="pt-2 border-t border-white/10 text-center">
-              <button
-                type="button"
-                onClick={handleQuickDemoLogin}
-                className="min-h-[44px] text-xs text-champagne hover:underline inline-flex items-center"
-              >
-                دخول سريع لتجربة لوحة التحكم (عرض تجريبي)
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+      <AdminLoginGate
+        passcode={passcode}
+        onPasscodeChange={setPasscode}
+        authError={authError}
+        onSubmit={handleLogin}
+        showDevQuickLogin={process.env.NODE_ENV !== 'production' && isDemoMode}
+        onQuickDevLogin={handleQuickDemoLogin}
+      />
     );
   }
 
@@ -2034,6 +1977,13 @@ export default function MerchantAdminPage() {
               </div>
 
               <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => exportProductsToCsv(products)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-ivory font-sans font-semibold text-xs hover:bg-white/10 transition inline-flex items-center gap-2"
+                >
+                  <span>تصدير CSV</span>
+                </button>
                 <button
                   type="button"
                   onClick={openCreateProductModal}
@@ -2751,14 +2701,23 @@ export default function MerchantAdminPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowPosOrderModal(true)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#BF953F] to-[#B38728] text-obsidian-dark font-sans font-bold text-xs hover:brightness-110 shadow-md transition inline-flex items-center gap-1.5"
-              >
-                <span>+</span>
-                <span>تسجيل طلب مبيعات يدوي / فرع (POS)</span>
-              </button>
+              <div className="flex items-center gap-3 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => exportOrdersToCsv(orders)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-ivory font-sans font-semibold text-xs hover:bg-white/10 transition inline-flex items-center gap-1.5"
+                >
+                  <span>تصدير الطلبات CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPosOrderModal(true)}
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#BF953F] to-[#B38728] text-obsidian-dark font-sans font-bold text-xs hover:brightness-110 shadow-md transition inline-flex items-center gap-1.5"
+                >
+                  <span>+</span>
+                  <span>تسجيل طلب مبيعات يدوي / فرع (POS)</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-4">

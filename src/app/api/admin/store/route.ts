@@ -9,6 +9,10 @@ import {
   getAllBranches,
   convertStoreCurrency,
   applyIndustryPreset,
+  appendAuditLog,
+  getAuditLogs,
+  hydrateDbFromSupabase,
+  flushDbToSupabase,
   ShippingZoneRecord,
   BranchRecord,
 } from '@/core/db/store';
@@ -23,6 +27,7 @@ import {
 } from '@/core/security/guard';
 
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const auth = verifyAdminAuth(req);
   const db = getDb();
 
@@ -32,6 +37,7 @@ export async function GET(req: Request) {
     shippingZones: db.shippingZones || [],
     branches: getAllBranches(),
     reviews: getAllReviews(),
+    auditLogs: auth.authorized ? getAuditLogs() : [],
     presets: Object.keys(CLIENT_INDUSTRY_PRESETS),
     isAdmin: auth.authorized,
   });
@@ -39,6 +45,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const ip = getClientIp(req);
     if (!checkRateLimit(`admin_store:${ip}`, 60, 60_000)) {
       return NextResponse.json(
@@ -77,6 +84,8 @@ export async function POST(req: Request) {
       }
 
       const updated = updateTenant(tenantData);
+      appendAuditLog('update_tenant', auth.role || 'admin', 'تحديث إعدادات وهوية المتجر');
+      await flushDbToSupabase();
       return NextResponse.json({
         success: true,
         tenant: maskSensitiveTenantSecrets(updated, true),
@@ -89,6 +98,7 @@ export async function POST(req: Request) {
       if (!result) {
         return NextResponse.json({ success: false, message: 'النمط المختار غير معروف' }, { status: 400 });
       }
+      await flushDbToSupabase();
 
       return NextResponse.json({
         success: true,
@@ -105,6 +115,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: 'بيانات المناطق غير صحيحة' }, { status: 400 });
       }
       updateShippingZones(zones);
+      await flushDbToSupabase();
       return NextResponse.json({ success: true, shippingZones: zones });
     }
 
@@ -114,6 +125,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: 'بيانات الفروع غير صحيحة' }, { status: 400 });
       }
       updateBranches(branches);
+      await flushDbToSupabase();
       return NextResponse.json({ success: true, branches });
     }
 
@@ -133,6 +145,15 @@ export async function POST(req: Request) {
         rounding: body.rounding,
       });
 
+      if (result.success) {
+        appendAuditLog(
+          'convert_store_currency',
+          auth.role || 'admin',
+          `تحويل عملة المتجر من ${fromCurrency} إلى ${toCurrency} (سعر الصرف: ${Number(body.rate) || 1})`
+        );
+        await flushDbToSupabase();
+      }
+
       return NextResponse.json(result);
     }
 
@@ -143,6 +164,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, message: 'معاملات المراجعة غير مكتملة' }, { status: 400 });
       }
       const success = moderateReview(reviewId, operation as 'delete' | 'toggle_approve');
+      if (success) await flushDbToSupabase();
       const reviews = getAllReviews();
       return NextResponse.json({ success, reviews });
     }

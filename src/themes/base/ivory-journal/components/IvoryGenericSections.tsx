@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 import { SectionComponentProps, BlockRendererProps } from '@/themes/contract';
 import {
   VerifiedStampIcon,
@@ -32,7 +33,7 @@ export function IvoryFeatureStrip({ section }: Partial<SectionComponentProps>) {
   return (
     <section className="w-full bg-[#FAF7F2] py-8 sm:py-12 border-b border-[#E8E2D8]">
       <div className="max-w-7xl mx-auto px-4 sm:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-s divide-[#E8E2D8]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-[#E8E2D8]">
           {features.map((f, i) => (
             <div key={i} className="pt-4 md:pt-0 ps-0 md:ps-6 space-y-1">
               <div className="flex items-center gap-2 text-xs font-sans font-bold text-[#1B1612]">
@@ -234,7 +235,7 @@ export function IvoryCta({ section }: Partial<SectionComponentProps>) {
     (section?.props?.subtitle as string) ||
     'احصلي على استشارات مخصصة وتنبيهات فورية بأحدث المستحضرات المصرحة والأصلية الواصلة حديثاً.';
 
-  const whatsappUrl = `https://wa.me/${(tenant.whatsapp || '775234989').replace(/[^0-9]/g, '')}?text=${encodeURIComponent('أود الانضمام لقائمة العملاء المميزين في مفتاح الجمال')}`;
+  const whatsappUrl = `https://wa.me/${formatWhatsAppDigits(tenant.contact?.whatsapp || tenant.whatsapp)}?text=${encodeURIComponent(`أود الانضمام لقائمة العملاء المميزين في ${tenant.name}`)}`;
 
   return (
     <section className="w-full bg-[#1B1612] text-[#FAF7F2] py-16 sm:py-24 border-b border-[#E8E2D8]">

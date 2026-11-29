@@ -130,7 +130,7 @@ export function MobileAppSecondaryTabs({
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
               placeholder="ابحثي باسم المنتج أو المادة الفعالة..."
-              className="w-full min-h-[40px] bg-transparent text-xs font-sans outline-hidden border-none"
+              className="w-full min-h-[40px] bg-transparent text-xs font-sans outline-none border-none"
               style={{ color: textColor }}
             />
             {catalogSearch && (
@@ -150,7 +150,7 @@ export function MobileAppSecondaryTabs({
               type="button"
               onClick={() => setActiveCategory?.('all')}
               className={`min-h-[40px] px-3.5 rounded-full text-xs font-sans transition shrink-0 flex items-center ${
-                activeCategory === 'all' || !activeCategory ? 'font-bold shadow-xs' : 'opacity-75'
+                activeCategory === 'all' || !activeCategory ? 'font-bold shadow-sm' : 'opacity-75'
               }`}
               style={{
                 backgroundColor: activeCategory === 'all' || !activeCategory ? accentColor : `${accentColor}15`,
@@ -167,7 +167,7 @@ export function MobileAppSecondaryTabs({
                   type="button"
                   onClick={() => setActiveCategory?.(cat.id)}
                   className={`min-h-[40px] px-3.5 rounded-full text-xs font-sans transition shrink-0 flex items-center ${
-                    isSelected ? 'font-bold shadow-xs' : 'opacity-75'
+                    isSelected ? 'font-bold shadow-sm' : 'opacity-75'
                   }`}
                   style={{
                     backgroundColor: isSelected ? accentColor : `${accentColor}15`,
@@ -190,7 +190,7 @@ export function MobileAppSecondaryTabs({
                     type="button"
                     onClick={() => setActiveTag?.(isSelected ? null : tag)}
                     className={`min-h-[40px] px-3 rounded-lg text-xs font-sans transition shrink-0 flex items-center ${
-                      isSelected ? 'font-bold shadow-xs' : 'opacity-75'
+                      isSelected ? 'font-bold shadow-sm' : 'opacity-75'
                     }`}
                     style={{
                       backgroundColor: isSelected ? accentColor : `${accentColor}10`,
@@ -299,7 +299,7 @@ export function MobileAppSecondaryTabs({
                       <button
                         type="button"
                         onClick={() => cart.add(product)}
-                        className="w-full min-h-[44px] py-1.5 rounded-xl font-sans font-bold text-xs transition flex items-center justify-center gap-1 shadow-xs"
+                        className="w-full min-h-[44px] py-1.5 rounded-xl font-sans font-bold text-xs transition flex items-center justify-center gap-1 shadow-sm"
                         style={{
                           backgroundColor: accentColor,
                           color: isLight ? '#FFFFFF' : '#070709',
@@ -364,7 +364,7 @@ export function MobileAppSecondaryTabs({
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border" style={{ borderColor }}>
             <button
               type="button"
-              className="min-h-[40px] py-1.5 rounded-lg text-xs font-sans font-bold transition shadow-xs"
+              className="min-h-[40px] py-1.5 rounded-lg text-xs font-sans font-bold transition shadow-sm"
               style={{
                 backgroundColor: accentColor,
                 color: isLight ? '#FFFFFF' : '#070709',
@@ -441,7 +441,7 @@ export function MobileAppSecondaryTabs({
             </button>
             <button
               type="button"
-              className="min-h-[40px] py-1.5 rounded-lg text-xs font-sans font-bold transition shadow-xs"
+              className="min-h-[40px] py-1.5 rounded-lg text-xs font-sans font-bold transition shadow-sm"
               style={{
                 backgroundColor: accentColor,
                 color: isLight ? '#FFFFFF' : '#070709',
@@ -474,7 +474,7 @@ export function MobileAppSecondaryTabs({
 
           <Link
             href="/bookings"
-            className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-sans font-bold text-center flex items-center justify-center gap-1.5 transition shadow-xs"
+            className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-sans font-bold text-center flex items-center justify-center gap-1.5 transition shadow-sm"
             style={{
               backgroundColor: accentColor,
               color: isLight ? '#FFFFFF' : '#070709',

@@ -7,11 +7,18 @@ import { useStorefront } from '@/core/storefront/StorefrontProvider';
 import { SectionsOutlet } from '@/core/storefront/SectionsOutlet';
 import { withDeferredMount, DeferredMount } from '@/core/ui/DeferredMount';
 import { ClinicHeader } from './components/ClinicHeader';
-import { ClinicNavTabs } from './components/ClinicNavTabs';
 import { ClinicHero } from './components/ClinicHero';
 import { ClinicProductSection } from './components/ClinicProductSection';
 import { ClinicAdvisorModalProps } from './components/ClinicAdvisorModal';
 import { MobileAppTabBar } from '@/core/storefront/MobileAppTabBar';
+
+const ClinicNavTabs = withDeferredMount(
+  dynamic(
+    () => import('./components/ClinicNavTabs').then((m) => m.ClinicNavTabs),
+    { ssr: false }
+  ),
+  44
+);
 
 const ClinicCategories = withDeferredMount(
   dynamic(
@@ -52,12 +59,9 @@ const ClinicRoutineSteps = withDeferredMount(
   300,
   'routine'
 );
-const PwaInstallPrompt = withDeferredMount(
-  dynamic(
-    () => import('../luxury-noir/components/PwaInstallPrompt').then((m) => m.PwaInstallPrompt),
-    { ssr: false }
-  ),
-  0
+const PwaInstallPrompt = dynamic(
+  () => import('../luxury-noir/components/PwaInstallPrompt').then((m) => m.PwaInstallPrompt),
+  { ssr: false }
 );
 const ClinicFeatureStrip = withDeferredMount(
   dynamic(
@@ -170,6 +174,21 @@ export const clinicLabRenderers: SectionRenderers = {
 export function ClinicLabTheme(_props: ThemeLayoutProps) {
   const { features, cart } = useStorefront();
   const [isAdvisorOpen, setIsAdvisorOpen] = useState(false);
+  const [canShowPwaPrompt, setCanShowPwaPrompt] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const onPrompt = () => setCanShowPwaPrompt(true);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    const mq = window.matchMedia('(min-width: 768px)');
+    setIsDesktop(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      mq.removeEventListener('change', onChange);
+    };
+  }, []);
 
   return (
     <div className="min-h-[100dvh] bg-white text-[#0F4C4A] font-sans selection:bg-[#CFE8E1] selection:text-[#0F4C4A] antialiased pb-20 md:pb-0">
@@ -179,10 +198,12 @@ export function ClinicLabTheme(_props: ThemeLayoutProps) {
         onOpenCart={cart.open}
       />
 
-      {/* 2. Scrollable Section Tabs Under Header (Desktop) */}
-      <div className="hidden md:block">
-        <ClinicNavTabs />
-      </div>
+      {/* 2. Scrollable Section Tabs Under Header (Desktop only, not fetched on mobile) */}
+      {isDesktop && (
+        <div className="hidden md:block">
+          <ClinicNavTabs />
+        </div>
+      )}
 
       {/* 3. Sections Dynamic Outlet */}
       <main>
@@ -216,8 +237,8 @@ export function ClinicLabTheme(_props: ThemeLayoutProps) {
         />
       )}
 
-      {/* PWA App Install Button */}
-      <PwaInstallPrompt className="fixed bottom-20 end-4 z-40" />
+      {/* PWA App Install Button (loaded only when browser emits beforeinstallprompt) */}
+      {canShowPwaPrompt && <PwaInstallPrompt className="fixed bottom-20 end-4 z-40" />}
 
       {/* Mobile App Bottom Bar */}
       <MobileAppTabBar />

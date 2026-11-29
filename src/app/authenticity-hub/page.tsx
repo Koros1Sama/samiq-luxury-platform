@@ -10,9 +10,14 @@ import {
   SparkleStarIcon,
 } from '@/themes/base/luxury-noir/components/LuxuryIcons';
 import { SubpageThemeWrapper, useSubpageTheme } from '@/core/storefront/SubpageThemeWrapper';
+import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { resolveSocialChannel } from '@/core/storefront/contactLinks';
 
 function AuthenticityHubContent() {
   const { palette, isLight } = useSubpageTheme();
+  const { tenant } = useStorefront();
+  const tiktok = resolveSocialChannel(tenant, 'tiktok');
+  const instagram = resolveSocialChannel(tenant, 'instagram');
   const [batchCodeInput, setBatchCodeInput] = useState('');
   const [verificationResult, setVerificationResult] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -47,6 +52,7 @@ function AuthenticityHubContent() {
 
   const brandGuides = [
     {
+      productId: 'prod-1',
       brand: 'سيرومات نقية',
       product: 'سيروم فيتامين سي Pure Vitamin C10',
       batchCode: '54U700',
@@ -64,6 +70,7 @@ function AuthenticityHubContent() {
       image: '/media/products/serum-vitamin-c.jpg',
     },
     {
+      productId: 'prod-2',
       brand: 'عناية يومية',
       product: 'غسول Hydrating Facial Cleanser 473ml',
       batchCode: '20T900',
@@ -81,6 +88,7 @@ function AuthenticityHubContent() {
       image: '/media/products/cleanser-hydrating.jpg',
     },
     {
+      productId: 'prod-3',
       brand: 'عناية متقدمة',
       product: 'سيروم Niacinamide 10% + Zinc 1%',
       batchCode: '1A02',
@@ -130,32 +138,36 @@ function AuthenticityHubContent() {
           بنفسك والتأكد من مطابقته لمعايير الهيئة العليا للأدوية والمستلزمات الطبية والخصائص الفيزيائية للعبوة والقوام.
         </p>
         <div className="pt-2 flex items-center justify-center gap-3 flex-wrap text-xs font-sans">
-          <a
-            href="https://www.tiktok.com/@tamiffttah?_r=1&_t=ZS-9B6mlZDXTA0"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-full border transition font-semibold"
-            style={{
-              backgroundColor: `${palette.accent}20`,
-              borderColor: `${palette.accent}40`,
-              color: palette.accentHex || palette.accent,
-            }}
-          >
-            شاهد مقاطع كشف المقلد على تيك توك (@tamiffttah) ←
-          </a>
-          <a
-            href="https://www.instagram.com/tamifttah?rpxt=dXlocW9teTEyMW53"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-full border transition font-semibold"
-            style={{
-              backgroundColor: isLight ? '#00000006' : 'rgba(255, 255, 255, 0.05)',
-              borderColor: palette.borderHex || palette.border,
-              color: palette.textHex || palette.text,
-            }}
-          >
-            حساب إنستغرام (@tamifttah) ←
-          </a>
+          {tiktok && (
+            <a
+              href={tiktok.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-full border transition font-semibold"
+              style={{
+                backgroundColor: `${palette.accent}20`,
+                borderColor: `${palette.accent}40`,
+                color: palette.accentHex || palette.accent,
+              }}
+            >
+              شاهد مقاطع كشف المقلد على تيك توك ({tiktok.handle}) ←
+            </a>
+          )}
+          {instagram && (
+            <a
+              href={instagram.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-full border transition font-semibold"
+              style={{
+                backgroundColor: isLight ? '#00000006' : 'rgba(255, 255, 255, 0.05)',
+                borderColor: palette.borderHex || palette.border,
+                color: palette.textHex || palette.text,
+              }}
+            >
+              حساب إنستغرام ({instagram.handle}) ←
+            </a>
+          )}
         </div>
       </div>
 
@@ -413,7 +425,7 @@ function AuthenticityHubContent() {
                   type="button"
                   onClick={() => setActiveBrandFilter(brandKey)}
                   className={`min-h-[44px] px-3.5 py-1.5 rounded-full text-xs font-sans font-medium transition inline-flex items-center ${
-                    isSelected ? 'font-bold shadow-xs' : 'opacity-85 hover:opacity-100'
+                    isSelected ? 'font-bold shadow-sm' : 'opacity-85 hover:opacity-100'
                   }`}
                   style={{
                     backgroundColor: isSelected
@@ -501,7 +513,7 @@ function AuthenticityHubContent() {
                 </div>
 
                 <Link
-                  href={`/product/prod-${idx + 1}`}
+                  href={`/product/${guide.productId}`}
                   className="w-full min-h-[44px] py-2.5 mt-2 rounded-xl border text-xs font-sans font-bold inline-flex items-center justify-center transition"
                   style={{
                     backgroundColor: `${palette.accent}15`,

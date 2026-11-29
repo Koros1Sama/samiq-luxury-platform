@@ -74,13 +74,18 @@ const STEP_LABELS = [
 ];
 
 export function ClinicRoutineSteps() {
-  const { products, cart, currency } = useStorefront();
+  const { products, cart, currency, blocksData } = useStorefront();
   const [activeSkin, setActiveSkin] = useState<'oily' | 'dry' | 'sensitive'>('oily');
 
-  const currentRoutine = DEFAULT_ROUTINE_DATA[activeSkin] || DEFAULT_ROUTINE_DATA.oily;
-  const recommendedProducts = products.filter((p) =>
-    currentRoutine.recommendedProductIds.includes(p.id)
+  const blockSkinData = (blocksData?.['skin-routine'] as { skinTypes?: Record<string, RoutineSkinType> } | undefined)?.skinTypes;
+  const routineSource = blockSkinData && blockSkinData[activeSkin] ? blockSkinData : DEFAULT_ROUTINE_DATA;
+  const currentRoutine = routineSource[activeSkin] || DEFAULT_ROUTINE_DATA.oily;
+
+  const matchedProducts = products.filter((p) =>
+    currentRoutine.recommendedProductIds?.includes(p.id)
   );
+  const recommendedProducts =
+    matchedProducts.length > 0 ? matchedProducts : products.slice(0, currentRoutine.steps.length);
 
   return (
     <section id="routine" className="w-full py-8 sm:py-12 bg-white border-t border-[#E2ECE9]">
@@ -107,9 +112,9 @@ export function ClinicRoutineSteps() {
                 key={typeKey}
                 type="button"
                 onClick={() => setActiveSkin(typeKey)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] ${
+                className={`min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] ${
                   activeSkin === typeKey
-                    ? 'bg-white text-[#0F4C4A] shadow-xs border border-[#0F4C4A]/30'
+                    ? 'bg-white text-[#0F4C4A] shadow-sm border border-[#0F4C4A]/30'
                     : 'text-[#4A5568] hover:text-[#0F4C4A]'
                 }`}
               >
@@ -129,7 +134,7 @@ export function ClinicRoutineSteps() {
             return (
               <div
                 key={idx}
-                className="bg-[#F2F7F5] rounded-2xl border border-[#D4E5E0] p-4 sm:p-5 flex flex-col justify-between gap-4 text-start hover:border-[#0F4C4A]/40 transition-colors shadow-xs"
+                className="bg-[#F2F7F5] rounded-2xl border border-[#D4E5E0] p-4 sm:p-5 flex flex-col justify-between gap-4 text-start hover:border-[#0F4C4A]/40 transition-colors shadow-sm"
               >
                 {/* Step Header */}
                 <div>
@@ -171,7 +176,7 @@ export function ClinicRoutineSteps() {
                     <button
                       type="button"
                       onClick={() => cart.add(relatedProduct)}
-                      className="min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#0F4C4A] text-white hover:bg-[#0B3A38] inline-flex items-center justify-center text-xs font-bold transition-colors focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A]"
+                      className="min-w-[40px] min-h-[40px] px-2.5 py-1.5 rounded-lg bg-[#0F4C4A] text-white hover:bg-[#0B3A38] inline-flex items-center justify-center text-xs font-bold transition-colors focus:outline-none focus:ring-2 focus:ring-[#0F4C4A]"
                       aria-label={`إضافة ${relatedProduct.title} للروتين`}
                     >
                       <BagIcon size={14} />

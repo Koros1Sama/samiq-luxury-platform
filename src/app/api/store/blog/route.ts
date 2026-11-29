@@ -4,12 +4,12 @@ import {
   getBlogPostBySlug,
   saveBlogPost,
   deleteBlogPost,
+  hydrateDbFromSupabase,
+  flushDbToSupabase,
   BlogPostRecord,
 } from '@/core/db/store';
 import {
   verifyAdminAuth,
-  checkRateLimit,
-  getClientIp,
   sanitizeMediaUrl,
   sanitizeText,
   sanitizeNumber,
@@ -17,6 +17,7 @@ import {
 } from '@/core/security/guard';
 
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const { searchParams } = new URL(req.url);
   const slug = sanitizeText(searchParams.get('slug') || '', 100);
 
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -73,7 +75,7 @@ export async function POST(req: Request) {
       author: sanitizeText(body.author || 'خبيرات مفتاح الجمال', 100),
       coverImage: sanitizeMediaUrl(body.coverImage, '/media/hero/hero-noir.jpg'),
       tags: Array.isArray(body.tags)
-        ? body.tags.map((t: string) => sanitizeText(t, 50))
+        ? body.tags.map((t: string) => sanitizeText(t, 50)).filter(Boolean)
         : ['العناية بالبشرة', 'كشف الأصلي'],
       readTimeMinutes: sanitizeNumber(body.readTimeMinutes, 4, 1, 60),
       publishedAt: sanitizeText(body.publishedAt, 30) || new Date().toISOString().split('T')[0],
@@ -81,8 +83,9 @@ export async function POST(req: Request) {
     };
 
     const saved = saveBlogPost(newPost);
+    await flushDbToSupabase();
     return NextResponse.json({ success: true, post: saved });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'فشل حفظ المقال' },
       { status: 500 }
@@ -92,6 +95,7 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -123,8 +127,8 @@ export async function PUT(req: Request) {
 
     const updated: BlogPostRecord = {
       ...existing,
-      ...body,
       id: existing.id,
+      tenantId: existing.tenantId,
       slug: slug || existing.slug,
       title: body.title ? sanitizeText(body.title, 150) : existing.title,
       excerpt: body.excerpt !== undefined ? sanitizeText(body.excerpt, 300) : existing.excerpt,
@@ -134,11 +138,25 @@ export async function PUT(req: Request) {
         body.coverImage !== undefined
           ? sanitizeMediaUrl(body.coverImage, existing.coverImage)
           : existing.coverImage,
+      tags: Array.isArray(body.tags)
+        ? body.tags.map((t: unknown) => sanitizeText(t, 50)).filter(Boolean)
+        : existing.tags,
+      readTimeMinutes:
+        body.readTimeMinutes !== undefined
+          ? sanitizeNumber(body.readTimeMinutes, existing.readTimeMinutes, 1, 60)
+          : existing.readTimeMinutes,
+      publishedAt:
+        body.publishedAt !== undefined
+          ? sanitizeText(body.publishedAt, 30) || existing.publishedAt
+          : existing.publishedAt,
+      isFeatured:
+        typeof body.isFeatured === 'boolean' ? body.isFeatured : existing.isFeatured,
     };
 
     saveBlogPost(updated);
+    await flushDbToSupabase();
     return NextResponse.json({ success: true, post: updated });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'فشل تعديل المقال' },
       { status: 500 }
@@ -148,6 +166,7 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    await hydrateDbFromSupabase();
     const auth = verifyAdminAuth(req);
     if (!auth.authorized) {
       return NextResponse.json(
@@ -166,8 +185,11 @@ export async function DELETE(req: Request) {
     }
 
     const deleted = deleteBlogPost(id);
+    if (deleted) {
+      await flushDbToSupabase();
+    }
     return NextResponse.json({ success: deleted });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'فشل حذف المقال' },
       { status: 500 }

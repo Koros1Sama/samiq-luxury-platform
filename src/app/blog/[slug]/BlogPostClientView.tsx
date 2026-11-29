@@ -32,11 +32,11 @@ export function BlogPostClientView({ post, relatedPosts }: BlogPostClientViewPro
     <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
       {/* Breadcrumb */}
       <nav aria-label="مسار التصفح" className="flex items-center gap-2 text-xs font-sans" style={{ color: palette.muted }}>
-        <Link href="/" className="hover:underline" style={{ color: palette.muted }}>
+        <Link href="/" className="min-h-[40px] inline-flex items-center hover:underline" style={{ color: palette.muted }}>
           الرئيسية
         </Link>
         <span>/</span>
-        <Link href="/blog" className="hover:underline" style={{ color: palette.muted }}>
+        <Link href="/blog" className="min-h-[40px] inline-flex items-center hover:underline" style={{ color: palette.muted }}>
           المجلة العلمية
         </Link>
         <span>/</span>
@@ -106,7 +106,7 @@ export function BlogPostClientView({ post, relatedPosts }: BlogPostClientViewPro
         }}
       >
         <span
-          className="text-xs font-bold uppercase tracking-wider block"
+          className="text-xs font-bold block"
           style={{ color: palette.accent }}
         >
           الملخص التنفيذي للبحث:
@@ -137,7 +137,7 @@ export function BlogPostClientView({ post, relatedPosts }: BlogPostClientViewPro
             borderColor: palette.border,
           }}
         >
-          <span className="text-xs font-bold uppercase tracking-wider block" style={{ color: palette.accent }}>
+          <span className="text-xs font-bold block" style={{ color: palette.accent }}>
             إرشادات الاستخدام في مناخ اليمن
           </span>
           <p className="text-xs leading-relaxed" style={{ color: palette.muted }}>
@@ -152,7 +152,7 @@ export function BlogPostClientView({ post, relatedPosts }: BlogPostClientViewPro
             borderColor: palette.border,
           }}
         >
-          <span className="text-xs font-bold uppercase tracking-wider block" style={{ color: palette.accent }}>
+          <span className="text-xs font-bold block" style={{ color: palette.accent }}>
             كفالة الهيئة العليا للأدوية
           </span>
           <p className="text-xs leading-relaxed" style={{ color: palette.muted }}>

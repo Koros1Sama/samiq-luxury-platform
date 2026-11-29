@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getDb, saveDb } from '@/core/db/store';
+import { getDb, saveDb, hydrateDbFromSupabase, flushDbToSupabase } from '@/core/db/store';
 import { ProductCardData } from '@/themes/contract';
 import {
   verifyAdminAuth,
@@ -138,6 +138,7 @@ export async function POST(req: Request) {
 
     // 1. Batch reclassify action requires admin
     if (body.action === 'batch_reclassify') {
+      await hydrateDbFromSupabase();
       const auth = verifyAdminAuth(req);
       if (!auth.authorized) {
         return NextResponse.json(
@@ -165,6 +166,7 @@ export async function POST(req: Request) {
       });
 
       saveDb(db);
+      await flushDbToSupabase();
       return NextResponse.json({
         success: true,
         message: `تمت فهرسة وتصنيف ${updatedCount} منتجاً بنجاح عبر محرك الذكاء الاصطناعي`,

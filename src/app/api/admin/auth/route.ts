@@ -5,7 +5,7 @@ import {
   setAdminSessionCookie,
   clearAdminSessionCookie,
   verifyAdminAuth,
-  VALID_ADMIN_PASSCODES,
+  verifyAdminPasscode,
   sanitizeText,
 } from '@/core/security/guard';
 
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   const auth = verifyAdminAuth(req);
   return NextResponse.json({
     authenticated: auth.authorized,
-    role: auth.authorized ? 'admin' : 'guest',
+    role: auth.authorized ? auth.role || 'admin' : 'guest',
   });
 }
 
@@ -50,24 +50,23 @@ export async function POST(req: Request) {
       return NextResponse.json({
         success: true,
         authenticated: auth.authorized,
-        role: auth.authorized ? 'admin' : 'guest',
+        role: auth.authorized ? auth.role || 'admin' : 'guest',
       });
     }
 
     // 3. Login verification
     const passcode = sanitizeText(body.passcode || '', 50);
+    const check = verifyAdminPasscode(passcode);
 
-    if (passcode && VALID_ADMIN_PASSCODES.has(passcode)) {
-      const isOwner = passcode === 'samiq2026' || passcode === 'owner2026';
+    if (check.valid && check.role) {
       const response = NextResponse.json({
         success: true,
         authenticated: true,
-        role: isOwner ? 'owner' : 'admin',
+        role: check.role,
         message: 'تم التحقق من صلاحيات الإدارة بنجاح',
       });
 
-      // Set HttpOnly session cookie
-      setAdminSessionCookie(response);
+      setAdminSessionCookie(response, check.role);
       return response;
     }
 
@@ -75,7 +74,7 @@ export async function POST(req: Request) {
       { success: false, authenticated: false, message: 'رمز الدخول الإداري غير صحيح' },
       { status: 401 }
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: 'حدث خطأ في معالجة طلب المصادقة' },
       { status: 500 }

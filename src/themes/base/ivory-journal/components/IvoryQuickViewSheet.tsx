@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 import { getProductQuickInfo } from '@/core/storefront/productQuickInfo';
 import { ProductCardData } from '@/themes/contract';
 import {
@@ -48,9 +49,8 @@ export function IvoryQuickViewSheet({ product, onClose }: IvoryQuickViewSheetPro
   };
 
   const whatsappInquiryUrl = () => {
-    const rawNum = (tenant.contact?.whatsapp || tenant.whatsapp || '775234989').replace(/[^0-9]/g, '');
-    const cleanNum = rawNum.startsWith('967') ? rawNum : `967${rawNum.replace(/^0+/, '')}`;
-    const msg = `مرحباً، أود الاستفسار عن توفر ومطابقة المستحضر المعتمد: ${product.title}`;
+    const cleanNum = formatWhatsAppDigits(tenant.contact?.whatsapp || tenant.whatsapp);
+    const msg = `مرحباً ${tenant.name}، أود الاستفسار عن توفر ومطابقة المستحضر المعتمد: ${product.title}`;
     return `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
   };
 

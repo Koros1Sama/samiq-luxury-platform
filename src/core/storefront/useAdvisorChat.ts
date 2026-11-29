@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { ProductCardData } from '@/themes/contract';
+import { useOptionalStorefront } from './StorefrontProvider';
+import { formatWhatsAppDisplay } from './contactLinks';
 
 export interface AdvisorMessage {
   id: string;
@@ -17,25 +19,33 @@ export interface UseAdvisorChatOptions {
   initialMessages?: AdvisorMessage[];
   apiEndpoint?: string;
   fallbackSupportPhone?: string;
+  storeName?: string;
 }
 
-const DEFAULT_INITIAL_MESSAGES: AdvisorMessage[] = [
-  {
-    id: 'welcome-1',
-    sender: 'ai',
-    text: 'أهلاً بكِ في مفتاح الجمال. أنا مستشاركِ الذكي لفحص الأصالة واقتراح روتين العناية المثالي. كيف يمكنني مساعدتكِ اليوم؟',
-    quickPills: ['فحص سيروم فيتامين سي', 'روتين البشرة الدهنية', 'خدمة التوصيل بصنعاء'],
-    time: 'الآن',
-  },
-];
-
 export function useAdvisorChat(options?: UseAdvisorChatOptions) {
+  const sf = useOptionalStorefront();
   const apiEndpoint = options?.apiEndpoint || '/api/ai/chat';
-  const fallbackSupportPhone = options?.fallbackSupportPhone || '967775234989';
+  const storeName = options?.storeName || sf?.tenant?.name || 'مفتاح الجمال';
+  const fallbackSupportDisplay = formatWhatsAppDisplay(
+    options?.fallbackSupportPhone || sf?.tenant?.contact?.whatsapp || sf?.tenant?.whatsapp
+  );
+
+  const defaultInitialMessages = useMemo<AdvisorMessage[]>(
+    () => [
+      {
+        id: 'welcome-1',
+        sender: 'ai',
+        text: `أهلاً بكِ في ${storeName}. أنا مستشاركِ الذكي لفحص الأصالة واقتراح الاختيار المثالي. كيف يمكنني مساعدتكِ اليوم؟`,
+        quickPills: ['فحص سيروم فيتامين سي', 'روتين البشرة الدهنية', 'خدمة التوصيل بصنعاء'],
+        time: 'الآن',
+      },
+    ],
+    [storeName]
+  );
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<AdvisorMessage[]>(
-    options?.initialMessages || DEFAULT_INITIAL_MESSAGES
+    options?.initialMessages || defaultInitialMessages
   );
   const [inputVal, setInputVal] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -74,7 +84,7 @@ export function useAdvisorChat(options?: UseAdvisorChatOptions) {
         const aiMsg: AdvisorMessage = {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
-          text: data.text || 'يسعدنا استشارتك. فريق مفتاح الجمال مستعد لخدمتك.',
+          text: data.text || `يسعدنا استشارتك. فريق ${storeName} مستعد لخدمتك.`,
           recommendedProducts: recommended,
           quickPills: data.quickPills || [],
           escalateToHuman: Boolean(data.escalateToHuman),
@@ -86,11 +96,11 @@ export function useAdvisorChat(options?: UseAdvisorChatOptions) {
         if (data.escalateToHuman) {
           setHandoff(true);
         }
-      } catch (err) {
+      } catch {
         const fallbackMsg: AdvisorMessage = {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
-          text: `يسعدنا تواصلك معنا مباشرة عبر واتساب مفتاح الجمال: +${fallbackSupportPhone}`,
+          text: `يسعدنا تواصلك معنا مباشرة عبر واتساب ${storeName}: ${fallbackSupportDisplay}`,
           escalateToHuman: true,
           time: 'الآن',
         };
@@ -100,7 +110,7 @@ export function useAdvisorChat(options?: UseAdvisorChatOptions) {
         setIsTyping(false);
       }
     },
-    [inputVal, isTyping, apiEndpoint, fallbackSupportPhone]
+    [inputVal, isTyping, apiEndpoint, storeName, fallbackSupportDisplay]
   );
 
   return {

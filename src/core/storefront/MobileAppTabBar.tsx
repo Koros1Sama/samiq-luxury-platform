@@ -2,10 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { useStorefront } from './StorefrontProvider';
 import { resolveTenantContact } from './contactLinks';
-import { LuxuryMoreDrawer } from '@/themes/base/luxury-noir/components/LuxuryMoreDrawer';
+
+const LuxuryMoreDrawer = dynamic(
+  () => import('@/themes/base/luxury-noir/components/LuxuryMoreDrawer').then((m) => m.LuxuryMoreDrawer),
+  { ssr: false }
+);
 
 export function MobileAppTabBar() {
   const sf = useStorefront();
@@ -119,6 +124,7 @@ export function MobileAppTabBar() {
         ) : (
           <Link
             href="/"
+            prefetch={false}
             className="w-full h-full flex flex-col items-center justify-center gap-0.5 min-w-0 relative py-1 transition-colors"
             style={{ color: isHomeActive ? activeColor : inactiveColor }}
           >
@@ -159,6 +165,7 @@ export function MobileAppTabBar() {
         ) : (
           <Link
             href="/?tab=catalog"
+            prefetch={false}
             className="w-full h-full flex flex-col items-center justify-center gap-0.5 min-w-0 relative py-1 transition-colors"
             style={{ color: isCatalogActive ? activeColor : inactiveColor }}
           >
@@ -199,6 +206,7 @@ export function MobileAppTabBar() {
         ) : (
           <Link
             href="/authenticity-hub"
+            prefetch={false}
             className="w-full h-full flex flex-col items-center justify-center gap-0.5 min-w-0 relative py-1 transition-colors"
             style={{ color: isAuthActive ? activeColor : inactiveColor }}
           >
@@ -257,6 +265,7 @@ export function MobileAppTabBar() {
         {/* 5. حسابي */}
         <Link
           href="/account"
+          prefetch={false}
           className="w-full h-full flex flex-col items-center justify-center gap-0.5 min-w-0 relative py-1 transition-colors"
           style={{ color: isProfileActive ? activeColor : inactiveColor }}
         >
@@ -276,15 +285,17 @@ export function MobileAppTabBar() {
         </Link>
       </nav>
 
-      {/* Unified Mobile More Drawer */}
-      <LuxuryMoreDrawer
-        isOpen={isMoreOpen}
-        onClose={() => setIsMoreOpen(false)}
-        currentCurrency={sf.currency}
-        onCurrencyChange={sf.setCurrency}
-        contact={contact}
-        navLinks={navLinks}
-      />
+      {/* Unified Mobile More Drawer (lazy-loaded only when opened) */}
+      {isMoreOpen && (
+        <LuxuryMoreDrawer
+          isOpen={isMoreOpen}
+          onClose={() => setIsMoreOpen(false)}
+          currentCurrency={sf.currency}
+          onCurrencyChange={sf.setCurrency}
+          contact={contact}
+          navLinks={navLinks}
+        />
+      )}
     </>
   );
 }

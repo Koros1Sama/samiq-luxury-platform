@@ -164,7 +164,7 @@ export function SkinRoutineAndIngredients(props: SkinRoutineAndIngredientsProps)
                     isSelected ? 'scale-[1.02] shadow-md' : 'hover:scale-[1.01]'
                   }`}
                   style={{
-                    backgroundColor: isSelected
+                    background: isSelected
                       ? (isLight ? '#F5EFE6' : 'linear-gradient(to right, #1A1813, #121118)')
                       : surfaceColor,
                     borderColor: isSelected ? accentColor : borderColor,

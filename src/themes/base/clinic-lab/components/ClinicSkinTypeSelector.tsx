@@ -54,9 +54,9 @@ export function ClinicSkinTypeSelector({
               key={type.id}
               type="button"
               onClick={() => onSelectSkinType(type.id)}
-              className={`min-h-[40px] w-full px-2 py-1.5 rounded-lg text-xs font-semibold transition-all focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] ${
+              className={`min-h-[40px] w-full px-2 py-1.5 rounded-lg text-xs font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] ${
                 isActive
-                  ? 'bg-white text-[#0F4C4A] shadow-xs border border-[#0F4C4A]/30'
+                  ? 'bg-white text-[#0F4C4A] shadow-sm border border-[#0F4C4A]/30'
                   : 'text-[#4A5568] hover:text-[#0F4C4A]'
               }`}
               aria-pressed={isActive}

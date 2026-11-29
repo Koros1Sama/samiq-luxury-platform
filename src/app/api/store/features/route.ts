@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { getAllBranches, getAllCategories, getDb } from '@/core/db/store';
+import { getAllBranches, getAllCategories, getDb, hydrateDbFromSupabase } from '@/core/db/store';
 
 export async function GET() {
   try {
+    await hydrateDbFromSupabase();
     const db = getDb();
     const safeTenant = db.tenant
       ? {

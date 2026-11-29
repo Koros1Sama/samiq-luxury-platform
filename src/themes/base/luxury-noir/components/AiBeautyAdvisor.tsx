@@ -6,6 +6,7 @@ import { SmartImage } from '@/core/ui/SmartImage';
 import { SparkleStarIcon, CloseIcon, WhatsAppIcon, VerifiedCheckIcon } from './LuxuryIcons';
 import { useAdvisorChat } from '@/core/storefront/useAdvisorChat';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 
 interface AiBeautyAdvisorProps {
   isOpen?: boolean;
@@ -75,7 +76,7 @@ export function AiBeautyAdvisor({ isOpen: externalIsOpen, onClose: externalOnClo
                   {m.escalateToHuman && (
                     <div className="mt-3 pt-2 border-t border-white/10">
                       <a
-                        href="https://wa.me/967775234989"
+                        href={`https://wa.me/${formatWhatsAppDigits(sf.tenant.contact?.whatsapp || sf.tenant.whatsapp)}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#25D366]/20 border border-[#25D366]/40 text-[#25D366] font-sans font-bold text-xs flex items-center justify-center gap-2 hover:bg-[#25D366]/30 transition"

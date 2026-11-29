@@ -1,5 +1,14 @@
 import { NextResponse } from 'next/server';
-import { getAllProducts, getDb, getPublishedProducts, saveDb, saveProduct, deleteProduct } from '@/core/db/store';
+import {
+  deleteProduct,
+  flushDbToSupabase,
+  getAllProducts,
+  getDb,
+  getPublishedProducts,
+  hydrateDbFromSupabase,
+  saveDb,
+  saveProduct,
+} from '@/core/db/store';
 import { ProductCardData } from '@/themes/contract';
 import {
   checkRateLimit,
@@ -69,7 +78,8 @@ function sanitizeSkinTypes(rawList: unknown): ProductCardData['skinTypes'] {
 /**
  * Shared GET handler for store & admin product listings.
  */
-export function handleGetProducts(req: Request, adminOnly = false): NextResponse {
+export async function handleGetProducts(req: Request, adminOnly = false): Promise<NextResponse> {
+  await hydrateDbFromSupabase();
   const auth = verifyAdminAuth(req);
   if (adminOnly) {
     if (!auth.authorized) {
@@ -109,6 +119,7 @@ export async function handleCreateProduct(
       return NextResponse.json({ success: false, message: 'تجاوزت معدل الطلبات المسموح' }, { status: 429 });
     }
 
+    await hydrateDbFromSupabase();
     const body = sanitizeObjectDeep((await req.json()) as Record<string, unknown>);
     const title = sanitizeText(body.title, 150);
     const brand = sanitizeText(body.brand, 100);
@@ -175,6 +186,7 @@ export async function handleCreateProduct(
     };
 
     const saved = saveProduct(product);
+    await flushDbToSupabase();
     return NextResponse.json({ success: true, product: saved });
   } catch {
     return NextResponse.json({ success: false, message: 'حدث خطأ أثناء حفظ المنتج' }, { status: 500 });
@@ -182,7 +194,7 @@ export async function handleCreateProduct(
 }
 
 /**
- * Shared PUT handler for partial or full product updates.
+ * Shared PUT handler for partial or full product updates with strict field allowlisting.
  */
 export async function handleUpdateProduct(req: Request): Promise<NextResponse> {
   try {
@@ -191,6 +203,7 @@ export async function handleUpdateProduct(req: Request): Promise<NextResponse> {
       return NextResponse.json({ success: false, message: 'غير مصرح لك بتعديل بيانات المنتج' }, { status: 401 });
     }
 
+    await hydrateDbFromSupabase();
     const body = sanitizeObjectDeep((await req.json()) as Record<string, unknown>);
     const targetId = sanitizeText(body.id, 100);
     if (!targetId) {
@@ -222,26 +235,93 @@ export async function handleUpdateProduct(req: Request): Promise<NextResponse> {
       typeof body.stockQuantity === 'number'
         ? sanitizeNumber(body.stockQuantity, existing.stockQuantity ?? 10, 0, 100_000)
         : existing.stockQuantity ?? 10;
+    const lowStockThreshold =
+      typeof body.lowStockThreshold === 'number'
+        ? sanitizeNumber(body.lowStockThreshold, existing.lowStockThreshold ?? 5, 0, 10_000)
+        : existing.lowStockThreshold;
     const inStock = typeof body.inStock === 'boolean' ? body.inStock : stockQuantity > 0;
-    const slug = body.slug !== undefined ? buildSlug(body.slug, nextTitle, existing.id) : existing.slug || buildSlug('', nextTitle, existing.id);
+    const slug =
+      body.slug !== undefined
+        ? buildSlug(body.slug, nextTitle, existing.id)
+        : existing.slug || buildSlug('', nextTitle, existing.id);
+
+    const rawPrices = body.prices as Record<string, unknown> | undefined;
+    const nextPrices = rawPrices
+      ? {
+          YER: sanitizeNumber(rawPrices.YER, existing.prices.YER, 0, 100_000_000),
+          SAR: sanitizeNumber(rawPrices.SAR, existing.prices.SAR, 0, 1_000_000),
+          USD: sanitizeNumber(rawPrices.USD, existing.prices.USD, 0, 500_000),
+        }
+      : existing.prices;
+
+    const rawCompare = body.comparePrices as Record<string, unknown> | undefined;
+    const nextComparePrices =
+      body.comparePrices === null
+        ? undefined
+        : rawCompare
+          ? {
+              YER: sanitizeNumber(rawCompare.YER, existing.comparePrices?.YER ?? 0, 0, 100_000_000),
+              SAR: sanitizeNumber(rawCompare.SAR, existing.comparePrices?.SAR ?? 0, 0, 1_000_000),
+              USD: sanitizeNumber(rawCompare.USD, existing.comparePrices?.USD ?? 0, 0, 500_000),
+            }
+          : existing.comparePrices;
 
     const updated: ProductCardData = {
       ...existing,
-      ...(body as Partial<ProductCardData>),
       id: existing.id,
       slug,
       title: nextTitle,
+      subtitle: body.subtitle !== undefined ? sanitizeText(body.subtitle, 200) : existing.subtitle,
       brand: body.brand !== undefined ? sanitizeText(body.brand, 100) || existing.brand : existing.brand,
+      categorySlug:
+        body.categorySlug !== undefined
+          ? sanitizeText(body.categorySlug, 80) || existing.categorySlug
+          : existing.categorySlug,
       image: nextImage,
       images: nextImages,
+      prices: nextPrices,
+      comparePrices: nextComparePrices,
+      isAuthenticGuaranteed:
+        typeof body.isAuthenticGuaranteed === 'boolean'
+          ? body.isAuthenticGuaranteed
+          : existing.isAuthenticGuaranteed,
+      isFeatured: typeof body.isFeatured === 'boolean' ? body.isFeatured : existing.isFeatured,
+      badge: body.badge !== undefined ? sanitizeText(body.badge, 50) : existing.badge,
+      variants: Array.isArray(body.variants)
+        ? (body.variants as ProductCardData['variants'])
+        : existing.variants,
+      description: body.description !== undefined ? sanitizeText(body.description, 2000) : existing.description,
+      tags: body.tags !== undefined ? sanitizeStringArray(body.tags, 50, []) : existing.tags,
+      skinTypes: body.skinTypes !== undefined ? sanitizeSkinTypes(body.skinTypes) : existing.skinTypes,
+      aiCategoryConfidence:
+        body.aiCategoryConfidence !== undefined
+          ? sanitizeNumber(body.aiCategoryConfidence, existing.aiCategoryConfidence ?? 98, 0, 100)
+          : existing.aiCategoryConfidence,
       visibilityStatus: visibilityStatus as ProductCardData['visibilityStatus'],
       isPublished,
       stockQuantity,
+      lowStockThreshold,
       inStock,
+      sku: body.sku !== undefined ? sanitizeText(body.sku, 50) || existing.sku : existing.sku,
+      costPriceYer:
+        body.costPriceYer !== undefined
+          ? sanitizeNumber(body.costPriceYer, existing.costPriceYer ?? 0, 0, 100_000_000)
+          : existing.costPriceYer,
+      batchCode: body.batchCode !== undefined ? sanitizeText(body.batchCode, 50) : existing.batchCode,
+      concentration: body.concentration !== undefined ? sanitizeText(body.concentration, 80) : existing.concentration,
+      keyIngredients:
+        body.keyIngredients !== undefined
+          ? sanitizeStringArray(body.keyIngredients, 80, [])
+          : existing.keyIngredients,
+      usageInstructions:
+        body.usageInstructions !== undefined
+          ? sanitizeText(body.usageInstructions, 1000)
+          : existing.usageInstructions,
     };
 
     db.products[productIdx] = updated;
     saveDb(db);
+    await flushDbToSupabase();
 
     return NextResponse.json({ success: true, product: updated });
   } catch {
@@ -259,6 +339,7 @@ export async function handleDeleteProduct(req: Request): Promise<NextResponse> {
       return NextResponse.json({ success: false, message: 'غير مصرح لك بحذف المنتج' }, { status: 401 });
     }
 
+    await hydrateDbFromSupabase();
     const { searchParams } = new URL(req.url);
     const id = sanitizeText(searchParams.get('id') || '', 100);
     if (!id) {
@@ -266,6 +347,7 @@ export async function handleDeleteProduct(req: Request): Promise<NextResponse> {
     }
 
     const deleted = deleteProduct(id);
+    if (deleted) await flushDbToSupabase();
     return NextResponse.json({ success: deleted });
   } catch {
     return NextResponse.json({ success: false, message: 'فشل حذف المنتج' }, { status: 500 });

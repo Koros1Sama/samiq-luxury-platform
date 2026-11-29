@@ -59,21 +59,58 @@ export function formatCurrency(
   return `${formattedNumber} ${config.symbolAr}`;
 }
 
+export interface ExchangeRatesOverride {
+  usdToYer?: number;
+  sarToYer?: number;
+  usdToSar?: number;
+}
+
 /**
- * Converts price from one currency to another using reference parity
+ * Converts price from one currency to another using tenant custom rates when provided,
+ * falling back to benchmark parity in `CURRENCIES`.
  */
 export function convertCurrency(
   amount: number,
   from: CurrencyCode,
-  to: CurrencyCode
+  to: CurrencyCode,
+  rates?: ExchangeRatesOverride
 ): number {
   if (from === to) return amount;
-  const fromConfig = CURRENCIES[from] || CURRENCIES.YER;
   const toConfig = CURRENCIES[to] || CURRENCIES.YER;
+  const round = (val: number) =>
+    toConfig.decimals === 0 ? Math.round(val) : Number(val.toFixed(toConfig.decimals));
 
-  // Convert to USD first, then to target currency
-  const inUsd = amount / fromConfig.rateToUsd;
-  const converted = inUsd * toConfig.rateToUsd;
+  // Honor explicit direct pair rates first (crucial for Yemeni YER/SAR market parity)
+  if (rates?.sarToYer && rates.sarToYer > 0) {
+    if (from === 'YER' && to === 'SAR') return round(amount / rates.sarToYer);
+    if (from === 'SAR' && to === 'YER') return round(amount * rates.sarToYer);
+  }
+  if (rates?.usdToYer && rates.usdToYer > 0) {
+    if (from === 'YER' && to === 'USD') return round(amount / rates.usdToYer);
+    if (from === 'USD' && to === 'YER') return round(amount * rates.usdToYer);
+  }
+  if (rates?.usdToSar && rates.usdToSar > 0) {
+    if (from === 'SAR' && to === 'USD') return round(amount / rates.usdToSar);
+    if (from === 'USD' && to === 'SAR') return round(amount * rates.usdToSar);
+  }
 
-  return toConfig.decimals === 0 ? Math.round(converted) : Number(converted.toFixed(toConfig.decimals));
+  const usdToYer = rates?.usdToYer && rates.usdToYer > 0 ? rates.usdToYer : CURRENCIES.YER.rateToUsd;
+  const usdToSar =
+    rates?.sarToYer && rates.sarToYer > 0
+      ? usdToYer / rates.sarToYer
+      : rates?.usdToSar && rates.usdToSar > 0
+        ? rates.usdToSar
+        : CURRENCIES.SAR.rateToUsd;
+
+  const rateToUsdByCode: Record<CurrencyCode, number> = {
+    YER: usdToYer,
+    SAR: usdToSar,
+    USD: 1,
+  };
+
+  const fromRate = rateToUsdByCode[from] || CURRENCIES.YER.rateToUsd;
+  const toRate = rateToUsdByCode[to] || CURRENCIES.YER.rateToUsd;
+
+  const inUsd = amount / fromRate;
+  return round(inUsd * toRate);
 }

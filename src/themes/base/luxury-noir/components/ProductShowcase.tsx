@@ -441,7 +441,7 @@ export function ProductShowcase(props: ProductShowcaseProps) {
         {/* 3. Architectural Trust Strip Under Products Grid                     */}
         {/* ==================================================================== */}
         <div className="pt-4 border-t border-white/[0.08]">
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-s divide-white/[0.07] rounded-2xl bg-[#0D0D12] border border-white/[0.08]">
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.07] rounded-2xl bg-[#0D0D12] border border-white/[0.08]">
             <div className="flex items-center gap-3.5 p-4 sm:p-5">
               <div className="w-11 h-11 rounded-xl bg-gold/10 border border-gold/25 flex items-center justify-center text-gold shrink-0">
                 <ShieldCheckIcon size={20} color="#C9A84C" />

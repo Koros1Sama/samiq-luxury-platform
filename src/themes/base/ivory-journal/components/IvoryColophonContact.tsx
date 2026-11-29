@@ -2,6 +2,11 @@
 
 import React from 'react';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import {
+  formatWhatsAppDigits,
+  formatWhatsAppDisplay,
+  resolveSocialChannel,
+} from '@/core/storefront/contactLinks';
 import { SectionComponentProps } from '@/themes/contract';
 import {
   LocationPinIcon,
@@ -14,11 +19,18 @@ import {
 } from './IvoryIcons';
 
 export function IvoryColophonContact(_props: Partial<SectionComponentProps>) {
-  const { tenant, platformMeta, features, branches } = useStorefront();
+  const { tenant, features, branches } = useStorefront();
 
   const mapUrl = tenant.contact?.map?.url || tenant.googleMaps || 'https://maps.google.com';
-  const whatsappNum = tenant.contact?.whatsapp || tenant.whatsapp || '775234989';
-  const phoneNum = tenant.contact?.phone || tenant.phone || '775234989';
+  const rawWhatsapp = tenant.contact?.whatsapp || tenant.whatsapp || '775234989';
+  const rawPhone = tenant.contact?.phone || tenant.phone || '775234989';
+  const whatsappDigits = formatWhatsAppDigits(rawWhatsapp);
+  const whatsappDisplay = formatWhatsAppDisplay(rawWhatsapp);
+  const phoneDisplay = formatWhatsAppDisplay(rawPhone);
+  const phoneDigits = formatWhatsAppDigits(rawPhone);
+  const igChannel = resolveSocialChannel(tenant, 'instagram');
+  const tkChannel = resolveSocialChannel(tenant, 'tiktok');
+  const fbChannel = resolveSocialChannel(tenant, 'facebook');
 
   return (
     <footer id="colophon" className="w-full bg-[#F3EFE6] text-[#1B1612] pt-16 sm:pt-24 pb-24 md:pb-12 border-t border-[#E8E2D8]">
@@ -80,22 +92,22 @@ export function IvoryColophonContact(_props: Partial<SectionComponentProps>) {
               <p className="text-sm">خدمة العملاء والاستشارات اليومية:</p>
               <div>
                 <a
-                  href={`https://wa.me/${whatsappNum.replace(/[^0-9]/g, '')}`}
+                  href={`https://wa.me/${whatsappDigits}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[44px] inline-flex items-center gap-2 text-[#1B1612] hover:text-[#5E6B5A] font-mono font-bold transition-colors"
                 >
                   <WhatsAppIcon size={16} color="#5E6B5A" />
-                  <span>+{whatsappNum}</span>
+                  <span dir="ltr">{whatsappDisplay}</span>
                 </a>
               </div>
               <div>
                 <a
-                  href={`tel:${phoneNum}`}
+                  href={`tel:+${phoneDigits}`}
                   className="min-h-[44px] inline-flex items-center gap-2 text-[#1B1612] hover:text-[#5E6B5A] font-mono font-bold transition-colors"
                 >
                   <PhoneIcon size={16} color="#5E6B5A" />
-                  <span>+{phoneNum}</span>
+                  <span dir="ltr">{phoneDisplay}</span>
                 </a>
               </div>
             </div>
@@ -129,9 +141,9 @@ export function IvoryColophonContact(_props: Partial<SectionComponentProps>) {
                 تابعي تحديثات أعداد المجلة والتنبيهات المباشرة:
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                {tenant.contact?.social?.instagram && (
+                {igChannel && (
                   <a
-                    href={tenant.contact.social.instagram}
+                    href={igChannel.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="حساب انستغرام الرسمي"
@@ -140,9 +152,9 @@ export function IvoryColophonContact(_props: Partial<SectionComponentProps>) {
                     <InstagramIcon size={18} />
                   </a>
                 )}
-                {tenant.contact?.social?.tiktok && (
+                {tkChannel && (
                   <a
-                    href={tenant.contact.social.tiktok}
+                    href={tkChannel.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="حساب تيك توك الرسمي"
@@ -151,9 +163,9 @@ export function IvoryColophonContact(_props: Partial<SectionComponentProps>) {
                     <TikTokIcon size={18} />
                   </a>
                 )}
-                {tenant.contact?.social?.facebook && (
+                {fbChannel && (
                   <a
-                    href={tenant.contact.social.facebook}
+                    href={fbChannel.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label="صفحة فيسبوك الرسمية"

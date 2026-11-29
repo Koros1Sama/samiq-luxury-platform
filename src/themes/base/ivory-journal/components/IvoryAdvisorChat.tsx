@@ -4,6 +4,7 @@ import React, { useRef, useEffect } from 'react';
 import { SmartImage } from '@/core/ui/SmartImage';
 import { useAdvisorChat } from '@/core/storefront/useAdvisorChat';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDigits } from '@/core/storefront/contactLinks';
 import { formatCurrency } from '@/core/currency/formatter';
 import { ProductCardData } from '@/themes/contract';
 import {
@@ -45,9 +46,8 @@ export function IvoryAdvisorChat({
   };
 
   const whatsappSupportUrl = () => {
-    const rawNum = (tenant.contact?.whatsapp || tenant.whatsapp || '775234989').replace(/[^0-9]/g, '');
-    const cleanNum = rawNum.startsWith('967') ? rawNum : `967${rawNum.replace(/^0+/, '')}`;
-    const msg = 'مرحباً، أود الحصول على استشارة مخصصة لروتين العناية بالبشرة';
+    const cleanNum = formatWhatsAppDigits(tenant.contact?.whatsapp || tenant.whatsapp);
+    const msg = `مرحباً ${tenant.name}، أود الحصول على استشارة مخصصة لروتين العناية بالبشرة`;
     return `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
   };
 

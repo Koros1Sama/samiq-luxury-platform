@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAllCoupons } from '@/core/db/store';
+import { getAllCoupons, hydrateDbFromSupabase } from '@/core/db/store';
 import { sanitizeObjectDeep, verifyAdminAuth } from '@/core/security/guard';
 import {
   handleAdminCreateCoupon,
@@ -8,6 +8,7 @@ import {
 } from '@/core/store/couponApiHandlers';
 
 export async function GET(req: Request) {
+  await hydrateDbFromSupabase();
   const auth = verifyAdminAuth(req);
   if (!auth.authorized) {
     return NextResponse.json({ success: false, message: 'غير مصرح' }, { status: 401 });

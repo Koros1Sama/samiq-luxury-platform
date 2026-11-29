@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { MiftahLogoSvg } from './MiftahLogoSvg';
 import { useStorefront } from '@/core/storefront/StorefrontProvider';
+import { formatWhatsAppDisplay } from '@/core/storefront/contactLinks';
 
 export function TrustFooterBar() {
   const { tenant, platformMeta } = useStorefront();
@@ -33,7 +34,9 @@ export function TrustFooterBar() {
           <div className="md:col-span-6 text-start md:text-end space-y-2">
             <div className="text-xs text-ivory/80 space-y-1 font-sans">
               <p>{contact.map?.label || 'صنعاء — شارع حدة الرئيسي — توصيل فوري'}</p>
-              <p className="dir-ltr text-end">خدمة العملاء: +967 {contact.whatsapp}</p>
+              <p className="text-end">
+                خدمة العملاء: <span dir="ltr">{formatWhatsAppDisplay(contact.whatsapp)}</span>
+              </p>
               <p>أوقات الدوام: يومياً من 9:00 صباحاً حتى 10:00 مساءً</p>
             </div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-gold/30">

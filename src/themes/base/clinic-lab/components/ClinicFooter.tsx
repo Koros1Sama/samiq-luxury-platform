@@ -40,6 +40,7 @@ export function ClinicFooter() {
               <li>
                 <Link
                   href="/authenticity-hub"
+                  prefetch={false}
                   className="min-h-[44px] inline-flex items-center text-white hover:text-[#9ED8CB] transition-colors"
                 >
                   {isEn ? 'Authenticity & Batch Verification Hub' : 'موسوعة الفحص وكشف المقلد'}
@@ -48,6 +49,7 @@ export function ClinicFooter() {
               <li>
                 <Link
                   href="/bookings"
+                  prefetch={false}
                   className="min-h-[44px] inline-flex items-center text-white hover:text-[#9ED8CB] transition-colors"
                 >
                   {isEn ? 'Clinical Skin Consultation' : 'حجز استشارة جلدية سريرية'}
@@ -56,6 +58,7 @@ export function ClinicFooter() {
               <li>
                 <Link
                   href="/blog"
+                  prefetch={false}
                   className="min-h-[44px] inline-flex items-center text-white hover:text-[#9ED8CB] transition-colors"
                 >
                   {isEn ? 'Research & Dermatology Journal' : 'المجلة البحثية والعلمية'}
@@ -64,6 +67,7 @@ export function ClinicFooter() {
               <li>
                 <Link
                   href="/account"
+                  prefetch={false}
                   className="min-h-[44px] inline-flex items-center text-white hover:text-[#9ED8CB] transition-colors"
                 >
                   {isEn ? 'My Clinical Account & Invoices' : 'ملفي الطبي وفواتيري'}

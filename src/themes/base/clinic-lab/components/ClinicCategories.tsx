@@ -52,10 +52,10 @@ export function ClinicCategories() {
                     }
                   }
                 }}
-                className={`min-h-[140px] p-3.5 rounded-2xl border text-start flex flex-col justify-between transition-all focus:outline-hidden focus:ring-2 focus:ring-[#0F4C4A] group ${
+                className={`min-h-[140px] p-3.5 rounded-2xl border text-start flex flex-col justify-between transition-all focus:outline-none focus:ring-2 focus:ring-[#0F4C4A] group ${
                   isActive
                     ? 'bg-white border-[#0F4C4A] shadow-md ring-2 ring-[#0F4C4A]/20'
-                    : 'bg-white border-[#E2ECE9] hover:border-[#0F4C4A]/40 shadow-xs'
+                    : 'bg-white border-[#E2ECE9] hover:border-[#0F4C4A]/40 shadow-sm'
                 }`}
               >
                 <div className="relative w-full h-24 rounded-xl overflow-hidden bg-[#F2F7F5] mb-2 border border-[#E2ECE9]">

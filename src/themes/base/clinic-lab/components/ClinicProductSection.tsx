@@ -126,7 +126,7 @@ export function ClinicProductSection(_props?: Partial<SectionComponentProps>) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Sticky 3-col Sidebar (Desktop lg+) */}
           <aside className="hidden lg:block lg:col-span-3 space-y-4 sticky top-24 text-start">
-            <div className="bg-white rounded-2xl border border-[#DCEAE6] p-4 space-y-4 shadow-xs">
+            <div className="bg-white rounded-2xl border border-[#DCEAE6] p-4 space-y-4 shadow-sm">
               <div>
                 <h3 className="text-xs font-bold text-[#0F4C4A] pb-2 border-b border-[#E8F1EE]">
                   {isEn ? 'Clinical Categories' : 'التصنيفات العلاجية'}

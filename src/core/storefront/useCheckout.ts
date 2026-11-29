@@ -143,15 +143,17 @@ export function useCheckout(options?: UseCheckoutOptions) {
     [items]
   );
 
+  const exchangeRates = sf.tenant?.exchangeRates;
+
   const subtotalCurrent = useMemo(
     () =>
       items.reduce((sum, item) => {
         const price =
           item.unitPrice[currentCurrency] ??
-          convertCurrency(item.unitPrice.YER || 0, 'YER', currentCurrency);
+          convertCurrency(item.unitPrice.YER || 0, 'YER', currentCurrency, exchangeRates);
         return sum + price * item.quantity;
       }, 0),
-    [items, currentCurrency]
+    [items, currentCurrency, exchangeRates]
   );
 
   // Shipping fee in current currency
@@ -184,13 +186,13 @@ export function useCheckout(options?: UseCheckoutOptions) {
       return Math.min(subtotalCurrent, rounded);
     }
     if (appliedCoupon.fixedDiscountYer && appliedCoupon.fixedDiscountYer > 0) {
-      const converted = convertCurrency(appliedCoupon.fixedDiscountYer, 'YER', currentCurrency);
+      const converted = convertCurrency(appliedCoupon.fixedDiscountYer, 'YER', currentCurrency, exchangeRates);
       return Math.min(subtotalCurrent, converted);
     }
     const baseAmount = appliedCoupon.discountAmount ?? appliedCoupon.discountYer;
     const baseCurrency = appliedCoupon.currency || 'YER';
-    return Math.min(subtotalCurrent, convertCurrency(baseAmount, baseCurrency, currentCurrency));
-  }, [appliedCoupon, subtotalCurrent, currentCurrency]);
+    return Math.min(subtotalCurrent, convertCurrency(baseAmount, baseCurrency, currentCurrency, exchangeRates));
+  }, [appliedCoupon, subtotalCurrent, currentCurrency, exchangeRates]);
 
   const totalYer = Math.max(0, subtotalYer + shippingFeeYer - discountYer);
   const totalCurrent = Math.max(0, subtotalCurrent + shippingFeeCurrent - discountCurrent);
@@ -222,18 +224,18 @@ export function useCheckout(options?: UseCheckoutOptions) {
           discountPercentage: data.discountPercentage,
           fixedDiscountYer: data.fixedDiscountYer,
           currency: appliedCurrency,
-          discountYer: convertCurrency(resolvedDiscount, appliedCurrency, 'YER'),
+          discountYer: convertCurrency(resolvedDiscount, appliedCurrency, 'YER', exchangeRates),
           message: data.message,
         });
       } else {
         setCouponError(data.message || 'الكوبون غير صالح');
       }
-    } catch (err) {
+    } catch {
       setCouponError('تعذر التحقق من الكوبون حالياً');
     } finally {
       setIsApplyingCoupon(false);
     }
-  }, [couponCode, subtotalCurrent, currentCurrency]);
+  }, [couponCode, subtotalCurrent, currentCurrency, exchangeRates]);
 
   const removeCoupon = useCallback(() => {
     setAppliedCoupon(null);
@@ -270,7 +272,7 @@ export function useCheckout(options?: UseCheckoutOptions) {
       items.forEach((item, index) => {
         const itemPrice =
           item.unitPrice[currentCurrency] ??
-          convertCurrency(item.unitPrice.YER || 0, 'YER', currentCurrency);
+          convertCurrency(item.unitPrice.YER || 0, 'YER', currentCurrency, exchangeRates);
         const isPreorder = Boolean((item as any).isPreorder || ((item as any).stockQuantity !== undefined && (item as any).stockQuantity <= 0));
         const preorderNote = isPreorder ? ' [حجز/تأكيد توفر]' : '';
         message += `${index + 1}. ${item.title}${item.variantTitle ? ` (${item.variantTitle})` : ''}${preorderNote} × ${item.quantity} = ${formatCurrency(itemPrice * item.quantity, currentCurrency)}\n`;
@@ -281,6 +283,9 @@ export function useCheckout(options?: UseCheckoutOptions) {
         message += `الخصم (${appliedCoupon?.code}): -${formatCurrency(discountCurrent, currentCurrency)}\n`;
       }
       message += `*الإجمالي المطلوب:* ${formatCurrency(totalCurrent, currentCurrency)}\n`;
+      if (typeof window !== 'undefined') {
+        message += `رابط تتبع حالة الطلب: ${window.location.origin}/track/${encodeURIComponent(orderNumber)}\n`;
+      }
       message += `ضمان الأصالة: مستحضرات مصرحة ومطابقة لمعايير الهيئة العليا للأدوية والمستلزمات الطبية\n`;
 
       const cleanNumber = whatsappNumber.replace(/[^0-9]/g, '');
@@ -301,6 +306,7 @@ export function useCheckout(options?: UseCheckoutOptions) {
       appliedCoupon,
       totalCurrent,
       whatsappNumber,
+      exchangeRates,
     ]
   );
 
@@ -320,6 +326,7 @@ export function useCheckout(options?: UseCheckoutOptions) {
           customerName: customerName.trim() || 'عميل المتجر',
           customerPhone: customerPhone.trim(),
           city: selectedZone?.city || 'صنعاء',
+          shippingZoneId: selectedZone?.id,
           address: customerAddress.trim(),
           items: items.map((i) => ({
             productId: i.productId,
